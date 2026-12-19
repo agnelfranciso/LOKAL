@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../models/app_prefs.dart';
 import '../models/game_catalog.dart';
 import '../models/player.dart';
@@ -131,19 +132,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     const SizedBox(height: 16),
                     GlassButton.custom(
-                      onTap: () {
+                      onTap: () async {
                         final title = Uri.encodeComponent(
                             '[${cats[categoryIdx]}]: ${descCtrl.text.trim().isEmpty ? "Bug report from mobile" : descCtrl.text.trim()}');
                         final body = Uri.encodeComponent(
                           '### Device\n- OS: ${Platform.operatingSystem} (${Platform.operatingSystemVersion})\n- Family Safe: ${prefs.familySafe}\n- Default LAN Public: ${prefs.defaultLanPublic}\n\n### Details\n${descCtrl.text.trim()}\n',
                         );
-                        final url =
-                            'https://github.com/agnelfranciso/LOKAL/issues/new?template=bug_report.md&title=$title&body=$body';
-                        Clipboard.setData(ClipboardData(text: url));
+                        final uri = Uri.parse(
+                          'https://github.com/agnelfranciso/LOKAL/issues/new?template=bug_report.md&title=$title&body=$body',
+                        );
                         Navigator.of(sheetCtx).pop();
-                        GlassToast.show(context,
-                            message:
-                                'Pre-filled GitHub link copied! Paste in browser.');
+                        await launchUrl(uri,
+                            mode: LaunchMode.externalApplication);
                       },
                       width: double.infinity,
                       height: 50,
@@ -151,7 +151,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       style: GlassButtonStyle.prominent,
                       tintColor: LokalTheme.blue,
                       child: const Text(
-                        'Copy Pre-Filled GitHub Link',
+                        'Open GitHub Issue in Browser',
                         style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
@@ -242,23 +242,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     const SizedBox(height: 12),
                     GlassButton.custom(
-                      onTap: () {
-                        const url =
-                            'https://github.com/agnelfranciso/LOKAL/blob/master/CUSTOM.md';
-                        Clipboard.setData(const ClipboardData(text: url));
-                        showGlassConfirmationDialog(
-                          context: sheetCtx,
-                          title: 'CUSTOM.md Guide',
-                          message:
-                              'Copied repo guide link to clipboard:\n$url\n\nFormat:\n{\n  "version": 1,\n  "games": {\n    "impostor": ["Word | Sus | Hint"]\n  }\n}',
-                          showCancelButton: false,
-                          actions: [
-                            GlassConfirmationDialogAction(
-                              label: 'Got It',
-                              isPrimary: true,
-                              onPressed: () {},
-                            ),
-                          ],
+                      onTap: () async {
+                        final uri = Uri.parse(
+                          'https://github.com/agnelfranciso/LOKAL/blob/master/CUSTOM.md',
+                        );
+                        await launchUrl(
+                          uri,
+                          mode: LaunchMode.externalApplication,
                         );
                       },
                       width: double.infinity,
@@ -267,7 +257,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       style: GlassButtonStyle.filled,
                       tintColor: LokalTheme.blue,
                       child: const Text(
-                        'Copy & View CUSTOM.md Link',
+                        'How to do it',
                         style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
@@ -1131,6 +1121,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         style: TextStyle(color: primary)),
                     trailing: Text('Wi-Fi / Hotspot',
                         style: TextStyle(color: secondary)),
+                  ),
+                  GlassListTile(
+                    onTap: () => _openBugReportSheet(context),
+                    leading: const Icon(CupertinoIcons.ant_fill,
+                        size: 18, color: LokalTheme.orange),
+                    title: Text('Report a Bug on GitHub',
+                        style: TextStyle(color: primary)),
+                    subtitle: Text(
+                      'Pre-filled mobile issue link',
+                      style: TextStyle(fontSize: 12, color: secondary),
+                    ),
+                    trailing: Icon(CupertinoIcons.chevron_right,
+                        size: 15, color: secondary),
                   ),
                   GlassListTile(
                     onTap: () => _openBugReportSheet(context),
