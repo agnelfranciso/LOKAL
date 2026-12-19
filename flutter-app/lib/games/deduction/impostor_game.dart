@@ -11,6 +11,9 @@ import '../../services/lan_session.dart';
 import '../../theme/lokal_theme.dart';
 import '../../widgets/lokal_widgets.dart';
 
+bool isCorrectImpostorGuess(String guess, String word) =>
+    guess.trim().toLowerCase() == word.trim().toLowerCase();
+
 class ImpostorGameScreen extends StatefulWidget {
   final GameInfo game;
   final List<Player> players;
@@ -31,6 +34,7 @@ class ImpostorGameScreen extends StatefulWidget {
 
 class _ImpostorGameScreenState extends State<ImpostorGameScreen> {
   final _rng = Random();
+  final TextEditingController _guessCtrl = TextEditingController();
   late List<Player> _players;
   int _mode = 0; // 0: Classic, 1: Sus
   bool _useTimer = false;
@@ -58,7 +62,11 @@ class _ImpostorGameScreenState extends State<ImpostorGameScreen> {
     super.initState();
     _players = widget.players.map((p) => p.copyWith()).toList();
     if (isLan) {
-      _mode = (widget.lanSession!.gameSettings['impostorMode'] as num?)?.toInt() ?? 0;
+      final configuredMode =
+          (widget.lanSession!.gameSettings['impostorMode'] as num?)?.toInt() ??
+              0;
+      _mode = configuredMode == 1 || configuredMode == 2 ? configuredMode : 0;
+      _useTimer = _mode == 2;
       widget.lanSession!.addListener(_onLanUpdate);
       widget.lanSession!.onGameReplayed = _onLanReplay;
       widget.lanSession!.onRoomEnded = _onRoomEnded;
@@ -72,6 +80,7 @@ class _ImpostorGameScreenState extends State<ImpostorGameScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    _guessCtrl.dispose();
     if (isLan) {
       widget.lanSession!.removeListener(_onLanUpdate);
       if (widget.lanSession!.onGameReplayed == _onLanReplay) {
@@ -101,7 +110,8 @@ class _ImpostorGameScreenState extends State<ImpostorGameScreen> {
     Navigator.of(context).pop();
   }
 
-  void _handleClientAction(String pid, String action, Map<String, dynamic> payload) {
+  void _handleClientAction(
+      String pid, String action, Map<String, dynamic> payload) {
     if (action == 'vote' && _phase == 'vote') {
       final target = payload['targetId']?.toString() ?? '';
       if (target.isEmpty) return;
@@ -110,16 +120,23 @@ class _ImpostorGameScreenState extends State<ImpostorGameScreen> {
       if (_votes.length >= _players.length) {
         _tallyVotes();
       }
+    } else if (action == 'impostor_guess' &&
+        _phase == 'impostor_guess' &&
+        pid == _impostorId) {
+      _resolveImpostorGuess(payload['guess']?.toString() ?? '');
     }
+    if (mounted) setState(() {});
   }
 
   void _startNewRound() {
     _timer?.cancel();
-    _pair = DeductionData.impostorPairs[_rng.nextInt(DeductionData.impostorPairs.length)];
+    _pair = DeductionData
+        .impostorPairs[_rng.nextInt(DeductionData.impostorPairs.length)];
     _impostorId = _players[_rng.nextInt(_players.length)].id;
     _revealIndex = 0;
     _voteIndex = 0;
     _votes = {};
+    _guessCtrl.clear();
     _votedOutId = null;
     _winnerText = null;
     _secondsLeft = _useTimer ? _timerSeconds : 0;
@@ -127,6 +144,7 @@ class _ImpostorGameScreenState extends State<ImpostorGameScreen> {
     if (isLan) {
       _startTimerIfNeeded();
       _syncLan();
+      if (mounted) setState(() {});
     } else {
       setState(() {});
     }
@@ -160,9 +178,7 @@ class _ImpostorGameScreenState extends State<ImpostorGameScreen> {
       final isImp = p.id == _impostorId;
       priv[p.id] = {
         'isImpostor': isImp,
-        'word': isImp
-            ? (_mode == 1 ? _pair.susWord : '???')
-            : _pair.word,
+        'word': isImp ? (_mode == 1 ? _pair.susWord : '???') : _pair.word,
         'hint': isImp && _showHint && _mode != 1 ? _pair.hint : '',
         'category': _pair.category,
       };
@@ -204,21 +220,33 @@ class _ImpostorGameScreenState extends State<ImpostorGameScreen> {
     _votedOutId = topId;
     final caught = topId == _impostorId;
     if (caught) {
-      _winnerText = 'Crew Caught the Impostor!';
-      for (final p in _players) {
-        if (p.id != _impostorId) p.score += 1;
-      }
+      _winnerText = 'Caught! The Impostor gets one last guess.';
+      _phase = 'impostor_guess';
     } else {
       _winnerText = 'Impostor Escaped!';
       final imp = _players.firstWhere((p) => p.id == _impostorId);
       imp.score += 2;
+      _phase = 'result';
+    }
+    if (isLan) _syncLan();
+    if (mounted) setState(() {});
+  }
+
+  void _resolveImpostorGuess(String guess) {
+    if (_phase != 'impostor_guess') return;
+    if (isCorrectImpostorGuess(guess, _pair.word)) {
+      _winnerText = 'Impostor Guessed the Word!';
+      _players.firstWhere((p) => p.id == _impostorId).score += 2;
+    } else {
+      _winnerText = 'Crew Caught the Impostor!';
+      for (final p in _players) {
+        if (p.id != _impostorId) p.score += 1;
+      }
     }
     _phase = 'result';
-    if (isLan) {
-      _syncLan();
-    } else {
-      setState(() {});
-    }
+    _guessCtrl.clear();
+    if (isLan) _syncLan();
+    if (mounted) setState(() {});
   }
 
   @override
@@ -229,9 +257,12 @@ class _ImpostorGameScreenState extends State<ImpostorGameScreen> {
     final border = LokalTheme.border(context);
 
     final pub = isLan && !isHost ? widget.lanSession!.publicState : null;
-    final phase = pub != null ? (pub['phase']?.toString() ?? 'discuss') : _phase;
+    final phase =
+        pub != null ? (pub['phase']?.toString() ?? 'discuss') : _phase;
     final mode = pub != null ? ((pub['mode'] as num?)?.toInt() ?? 0) : _mode;
-    final secondsLeft = pub != null ? ((pub['secondsLeft'] as num?)?.toInt() ?? 0) : _secondsLeft;
+    final secondsLeft = pub != null
+        ? ((pub['secondsLeft'] as num?)?.toInt() ?? 0)
+        : _secondsLeft;
     final votes = pub != null
         ? ((pub['votes'] as Map?)?.cast<String, dynamic>() ?? {})
         : _votes;
@@ -257,7 +288,8 @@ class _ImpostorGameScreenState extends State<ImpostorGameScreen> {
               },
               actions: [
                 GlassIconButton(
-                  icon: Icon(CupertinoIcons.question_circle, size: 18, color: primary),
+                  icon: Icon(CupertinoIcons.question_circle,
+                      size: 18, color: primary),
                   onPressed: () => showGameRulesSheet(context, widget.game),
                 ),
               ],
@@ -266,8 +298,11 @@ class _ImpostorGameScreenState extends State<ImpostorGameScreen> {
               child: switch (phase) {
                 'setup' => _buildSetup(primary, secondary, card, border),
                 'reveal' => _buildPassReveal(primary, secondary),
-                'discuss' => _buildDiscuss(primary, secondary, card, border, mode, secondsLeft),
+                'discuss' => _buildDiscuss(
+                    primary, secondary, card, border, mode, secondsLeft),
                 'vote' => _buildVote(primary, secondary, card, border, votes),
+                'impostor_guess' =>
+                  _buildImpostorGuess(primary, secondary, card, pub),
                 _ => _buildResult(primary, secondary, card, border, pub),
               },
             ),
@@ -306,7 +341,8 @@ class _ImpostorGameScreenState extends State<ImpostorGameScreen> {
           children: [
             GlassListTile(
               title: Text('Category Hint for Impostor',
-                  style: TextStyle(fontWeight: FontWeight.w600, color: primary)),
+                  style:
+                      TextStyle(fontWeight: FontWeight.w600, color: primary)),
               subtitle: Text('Helps Impostor blend in during Classic mode',
                   style: TextStyle(fontSize: 12, color: secondary)),
               trailing: GlassSwitch(
@@ -316,9 +352,12 @@ class _ImpostorGameScreenState extends State<ImpostorGameScreen> {
             ),
             GlassListTile(
               title: Text('Discussion Timer',
-                  style: TextStyle(fontWeight: FontWeight.w600, color: primary)),
+                  style:
+                      TextStyle(fontWeight: FontWeight.w600, color: primary)),
               subtitle: Text(
-                  _useTimer ? '${_timerSeconds}s countdown' : 'No timer (unlimited)',
+                  _useTimer
+                      ? '${_timerSeconds}s countdown'
+                      : 'No timer (unlimited)',
                   style: TextStyle(fontSize: 12, color: secondary)),
               trailing: GlassSwitch(
                 value: _useTimer,
@@ -342,7 +381,8 @@ class _ImpostorGameScreenState extends State<ImpostorGameScreen> {
               ),
             GlassListTile(
               title: Text('In-App Voting',
-                  style: TextStyle(fontWeight: FontWeight.w600, color: primary)),
+                  style:
+                      TextStyle(fontWeight: FontWeight.w600, color: primary)),
               subtitle: Text(
                   _useVoting
                       ? 'Vote inside LOKAL after clues'
@@ -464,7 +504,8 @@ class _ImpostorGameScreenState extends State<ImpostorGameScreen> {
               decoration: BoxDecoration(
                 color: card,
                 borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: widget.game.accent.withValues(alpha: 0.4)),
+                border: Border.all(
+                    color: widget.game.accent.withValues(alpha: 0.4)),
               ),
               child: Column(
                 children: [
@@ -489,7 +530,8 @@ class _ImpostorGameScreenState extends State<ImpostorGameScreen> {
                   ),
                   if (myHint.isNotEmpty) ...[
                     const SizedBox(height: 6),
-                    Text('Hint: $myHint', style: TextStyle(fontSize: 13, color: secondary)),
+                    Text('Hint: $myHint',
+                        style: TextStyle(fontSize: 13, color: secondary)),
                   ],
                 ],
               ),
@@ -523,16 +565,19 @@ class _ImpostorGameScreenState extends State<ImpostorGameScreen> {
                   Text(
                     'Go around the circle saying one related word without exposing the secret.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 14, height: 1.4, color: secondary),
+                    style:
+                        TextStyle(fontSize: 14, height: 1.4, color: secondary),
                   ),
-                  if (mode == 2) ...[
+                  if (_useTimer) ...[
                     const SizedBox(height: 22),
                     Text(
                       '${secondsLeft}s',
                       style: TextStyle(
                         fontSize: 44,
                         fontWeight: FontWeight.w700,
-                        color: secondsLeft <= 10 ? LokalTheme.red : widget.game.accent,
+                        color: secondsLeft <= 10
+                            ? LokalTheme.red
+                            : widget.game.accent,
                       ),
                     ),
                   ],
@@ -644,11 +689,13 @@ class _ImpostorGameScreenState extends State<ImpostorGameScreen> {
                 },
                 leading: PlayerAvatar(player: p, size: 38),
                 title: Text(p.name,
-                    style: TextStyle(fontWeight: FontWeight.w600, color: primary)),
+                    style:
+                        TextStyle(fontWeight: FontWeight.w600, color: primary)),
                 trailing: myVote == p.id
                     ? Icon(CupertinoIcons.checkmark_circle_fill,
                         color: widget.game.accent)
-                    : Icon(CupertinoIcons.chevron_right, size: 15, color: secondary),
+                    : Icon(CupertinoIcons.chevron_right,
+                        size: 15, color: secondary),
               ),
           ],
         ),
@@ -675,6 +722,87 @@ class _ImpostorGameScreenState extends State<ImpostorGameScreen> {
     );
   }
 
+  Widget _buildImpostorGuess(
+    Color primary,
+    Color secondary,
+    Color card,
+    Map<String, dynamic>? pub,
+  ) {
+    final votedOutId =
+        pub?['votedOutId']?.toString() ?? _votedOutId ?? _impostorId;
+    final votedOut = _players.firstWhere((p) => p.id == votedOutId);
+    final canGuess =
+        !isLan || widget.lanSession!.privateState['isImpostor'] == true;
+
+    return Padding(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            'The group caught ${votedOut.name}!',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.w700,
+              color: primary,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            canGuess
+                ? (isLan
+                    ? 'Guess the secret word to steal the round.'
+                    : 'Pass the phone to the Impostor for one final guess.')
+                : 'Waiting for the Impostor’s final guess…',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 15, color: secondary),
+          ),
+          if (canGuess) ...[
+            const SizedBox(height: 20),
+            CupertinoTextField(
+              controller: _guessCtrl,
+              placeholder: 'Secret word',
+              style: TextStyle(color: primary, fontSize: 16),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: card,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              onSubmitted: (_) => _submitImpostorGuess(),
+            ),
+            const SizedBox(height: 14),
+            GlassButton.custom(
+              onTap: _submitImpostorGuess,
+              width: double.infinity,
+              height: 52,
+              shape: LokalTheme.btnShape,
+              style: GlassButtonStyle.prominent,
+              tintColor: widget.game.accent,
+              child: const Text(
+                'Lock In Final Guess',
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: CupertinoColors.white,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  void _submitImpostorGuess() {
+    final guess = _guessCtrl.text.trim();
+    if (guess.isEmpty) return;
+    if (isLan && !isHost) {
+      widget.lanSession!.sendAction('impostor_guess', {'guess': guess});
+    } else {
+      _resolveImpostorGuess(guess);
+    }
+  }
+
   Widget _buildResult(
     Color primary,
     Color secondary,
@@ -682,11 +810,15 @@ class _ImpostorGameScreenState extends State<ImpostorGameScreen> {
     Color border,
     Map<String, dynamic>? pub,
   ) {
-    final impId = pub != null ? pub['impostorId']?.toString() ?? '' : _impostorId;
-    final imp = _players.firstWhere((p) => p.id == impId, orElse: () => _players.first);
+    final impId =
+        pub != null ? pub['impostorId']?.toString() ?? '' : _impostorId;
+    final imp =
+        _players.firstWhere((p) => p.id == impId, orElse: () => _players.first);
     final realW = pub != null ? pub['realWord']?.toString() ?? '' : _pair.word;
     final susW = pub != null ? pub['susWord']?.toString() ?? '' : _pair.susWord;
-    final title = pub != null ? (pub['winnerText']?.toString() ?? 'Round Over') : (_winnerText ?? 'Round Over');
+    final title = pub != null
+        ? (pub['winnerText']?.toString() ?? 'Round Over')
+        : (_winnerText ?? 'Round Over');
 
     return GameEndView(
       title: title,

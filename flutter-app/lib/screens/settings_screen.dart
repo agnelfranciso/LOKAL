@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
@@ -7,17 +6,22 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/app_prefs.dart';
 import '../models/game_catalog.dart';
 import '../models/player.dart';
+import '../services/bug_report_service.dart';
+import '../services/lan_session.dart';
 import '../theme/lokal_theme.dart';
 import '../widgets/lokal_widgets.dart';
+import 'developer_insights_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   final UserPrefs prefs;
   final ValueChanged<UserPrefs> onUpdatePrefs;
+  final LanSession? lanSession;
 
   const SettingsScreen({
     super.key,
     required this.prefs,
     required this.onUpdatePrefs,
+    this.lanSession,
   });
 
   @override
@@ -64,6 +68,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   void _openBugReportSheet(BuildContext context) {
     final descCtrl = TextEditingController();
+    final gameCtrl = TextEditingController();
+    final playModeCtrl = TextEditingController();
+    final stepsCtrl = TextEditingController();
     var categoryIdx = 0;
     const cats = ['Crash / Error', 'LAN / Hotspot', 'Game / UI', 'Other'];
 
@@ -111,13 +118,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     const SizedBox(height: 14),
                     GlassSegmentedControl(
                       segments: [
-                        for (final c in cats) GlassSegment(label: c.split(' ').first),
+                        for (final c in cats)
+                          GlassSegment(label: c.split(' ').first),
                       ],
                       selectedIndex: categoryIdx,
-                      onSegmentSelected: (i) =>
-                          setSheet(() => categoryIdx = i),
+                      onSegmentSelected: (i) => setSheet(() => categoryIdx = i),
                     ),
                     const SizedBox(height: 14),
+                    CupertinoTextField(
+                      controller: gameCtrl,
+                      placeholder: 'Game involved (optional)',
+                      placeholderStyle: TextStyle(color: secondary),
+                      style: TextStyle(color: primary, fontSize: 14),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: chip,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    CupertinoTextField(
+                      controller: playModeCtrl,
+                      placeholder:
+                          'Play mode (Pass & Play / LAN Public / LAN Private)',
+                      placeholderStyle: TextStyle(color: secondary),
+                      style: TextStyle(color: primary, fontSize: 14),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: chip,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
                     CupertinoTextField(
                       controller: descCtrl,
                       maxLines: 4,
@@ -130,20 +162,58 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         borderRadius: BorderRadius.circular(14),
                       ),
                     ),
+                    const SizedBox(height: 10),
+                    CupertinoTextField(
+                      controller: stepsCtrl,
+                      maxLines: 3,
+                      placeholder: 'Steps to reproduce (optional)',
+                      placeholderStyle: TextStyle(color: secondary),
+                      style: TextStyle(color: primary, fontSize: 14),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: chip,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
                     const SizedBox(height: 16),
+                    Text(
+                      'Device model, OS, app version, and these details will be '
+                      'prefilled in an editable GitHub draft. No device IDs or '
+                      'serial numbers are included.',
+                      style: TextStyle(fontSize: 12, color: secondary),
+                    ),
+                    const SizedBox(height: 12),
                     GlassButton.custom(
                       onTap: () async {
-                        final title = Uri.encodeComponent(
-                            '[${cats[categoryIdx]}]: ${descCtrl.text.trim().isEmpty ? "Bug report from mobile" : descCtrl.text.trim()}');
-                        final body = Uri.encodeComponent(
-                          '### Device\n- OS: ${Platform.operatingSystem} (${Platform.operatingSystemVersion})\n- Family Safe: ${prefs.familySafe}\n- Default LAN Public: ${prefs.defaultLanPublic}\n\n### Details\n${descCtrl.text.trim()}\n',
+                        final metadata = await BugReportMetadata.collect();
+                        final game = gameCtrl.text.trim();
+                        final title = '[${cats[categoryIdx]}] '
+                            '${game.isEmpty ? 'LOKAL mobile report' : game}';
+                        final body = buildBugReportBody(
+                          metadata: metadata,
+                          appVariant: 'Full',
+                          playMode: playModeCtrl.text,
+                          familySafe: prefs.familySafe ? 'Enabled' : 'Disabled',
+                          defaultLanVisibility:
+                              prefs.defaultLanPublic ? 'Public' : 'Private',
+                          game: game,
+                          whatHappened: descCtrl.text,
+                          steps: stepsCtrl.text,
+                          errorDetails: '',
                         );
-                        final uri = Uri.parse(
-                          'https://github.com/agnelfranciso/LOKAL/issues/new?template=bug_report.md&title=$title&body=$body',
-                        );
+                        final uri = buildBugReportUri(title: title, body: body);
+                        if (!sheetCtx.mounted) return;
                         Navigator.of(sheetCtx).pop();
-                        await launchUrl(uri,
-                            mode: LaunchMode.externalApplication);
+                        final opened = await launchUrl(
+                          uri,
+                          mode: LaunchMode.externalApplication,
+                        );
+                        if (!opened || !context.mounted) return;
+                        GlassToast.show(
+                          context,
+                          message:
+                              'Could not open GitHub. Check your browser and try again.',
+                        );
                       },
                       width: double.infinity,
                       height: 50,
@@ -151,7 +221,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       style: GlassButtonStyle.prominent,
                       tintColor: LokalTheme.blue,
                       child: const Text(
-                        'Open GitHub Issue in Browser',
+                        'Continue to GitHub with Details',
                         style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
@@ -271,9 +341,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       placeholder: '{"version": 1, "games": {...}}',
                       placeholderStyle: TextStyle(color: secondary),
                       style: TextStyle(
-                          color: primary,
-                          fontSize: 13,
-                          fontFamily: 'SFPro'),
+                        color: primary,
+                        fontSize: 13,
+                        fontFamily: 'SFPro',
+                      ),
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                         color: chip,
@@ -745,409 +816,451 @@ class _SettingsScreenState extends State<SettingsScreen> {
       colorIndex: prefs.avatarColorIndex,
     );
 
-    return CustomScrollView(
-      physics: const BouncingScrollPhysics(
-        parent: AlwaysScrollableScrollPhysics(),
-      ),
-      slivers: [
-        SliverPadding(
-          padding: EdgeInsets.fromLTRB(16, topPad, 16, 120),
-          sliver: SliverList(
-            delegate: SliverChildListDelegate([
-              _header('PLAYER PROFILE', secondary),
-              GlassGroupedSection(
-                surfaceStyle: GlassSurfaceStyle.solid,
-                margin: EdgeInsets.zero,
-                children: [
-                  GlassListTile(
-                    onTap: () => _editProfile(context),
-                    leading: PlayerAvatar(player: me, size: 42),
-                    title: Text(
-                      prefs.playerName,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: primary,
-                      ),
-                    ),
-                    subtitle: Text(
-                      'Tap to change nickname & avatar color',
-                      style: TextStyle(fontSize: 12.5, color: secondary),
-                    ),
-                    trailing: Icon(CupertinoIcons.chevron_right,
-                        size: 15, color: secondary),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 22),
-              _header('PREFERENCES', secondary),
-              GlassGroupedSection(
-                surfaceStyle: GlassSurfaceStyle.solid,
-                margin: EdgeInsets.zero,
-                children: [
-                  GlassListTile(
-                    onTap: () => _pushSubPage(
-                      context,
-                      'Player Lists',
-                      (ctx, p, update) => [
-                        _switchTile(
-                          icon: CupertinoIcons.person_3_fill,
-                          iconColor: LokalTheme.blue,
-                          title: 'Use Player List',
-                          subtitle:
-                              'Ask to load your saved players in Pass & Play games',
-                          value: p.usePlayerList,
-                          primary: LokalTheme.primaryText(ctx),
-                          secondary: LokalTheme.secondaryText(ctx),
-                          onChanged: (v) =>
-                              update(p.copyWith(usePlayerList: v)),
-                        ),
-                        Opacity(
-                          opacity: p.usePlayerList ? 1.0 : 0.42,
-                          child: GlassListTile(
-                            onTap: p.usePlayerList
-                                ? () => _managePlayerList(ctx)
-                                : null,
-                            leading: Icon(
-                              CupertinoIcons.person_crop_circle_badge_plus,
-                              size: 18,
-                              color: p.usePlayerList
-                                  ? LokalTheme.green
-                                  : LokalTheme.secondaryText(ctx),
-                            ),
-                            title: Text('Manage Player Lists',
-                                style: TextStyle(
-                                    color: LokalTheme.primaryText(ctx))),
-                            subtitle: Text(
-                              !p.usePlayerList
-                                  ? 'Turn on Use Player List to manage'
-                                  : (p.playerLists.isEmpty
-                                      ? 'No lists created yet'
-                                      : '${p.playerLists.length} ${p.playerLists.length == 1 ? "list" : "lists"} created'),
-                              style: TextStyle(
-                                  fontSize: 12,
-                                  color: LokalTheme.secondaryText(ctx)),
-                            ),
-                            trailing: Icon(CupertinoIcons.chevron_right,
-                                size: 15,
-                                color: LokalTheme.secondaryText(ctx)),
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 760),
+        child: CustomScrollView(
+          physics: const BouncingScrollPhysics(
+            parent: AlwaysScrollableScrollPhysics(),
+          ),
+          slivers: [
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(16, topPad, 16, 120),
+              sliver: SliverList(
+                delegate: SliverChildListDelegate([
+                  _header('PLAYER PROFILE', secondary),
+                  GlassGroupedSection(
+                    surfaceStyle: GlassSurfaceStyle.solid,
+                    margin: EdgeInsets.zero,
+                    children: [
+                      GlassListTile(
+                        onTap: () => _editProfile(context),
+                        leading: PlayerAvatar(player: me, size: 42),
+                        title: Text(
+                          prefs.playerName,
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: primary,
                           ),
                         ),
-                      ],
-                    ),
-                    leading: const Icon(CupertinoIcons.person_3_fill,
-                        size: 18, color: LokalTheme.blue),
-                    title: Text('Player Lists',
-                        style: TextStyle(color: primary)),
-                    subtitle: Text(
-                      prefs.usePlayerList
-                          ? '${prefs.playerLists.length} lists'
-                          : 'Off',
-                      style: TextStyle(fontSize: 12, color: secondary),
-                    ),
-                    trailing: Icon(CupertinoIcons.chevron_right,
-                        size: 15, color: secondary),
+                        subtitle: Text(
+                          'Tap to change nickname & avatar color',
+                          style: TextStyle(fontSize: 12.5, color: secondary),
+                        ),
+                        trailing: Icon(CupertinoIcons.chevron_right,
+                            size: 15, color: secondary),
+                      ),
+                    ],
                   ),
-                  GlassListTile(
-                    onTap: () => _pushSubPage(
-                      context,
-                      'Gameplay & Rules',
-                      (ctx, p, update) => [
-                        _switchTile(
-                          icon: CupertinoIcons.shield_lefthalf_fill,
-                          iconColor: LokalTheme.green,
-                          title: 'Family Safe (Under 18)',
-                          subtitle: 'Hides Date Night & adult prompts',
-                          value: p.familySafe,
-                          primary: LokalTheme.primaryText(ctx),
-                          secondary: LokalTheme.secondaryText(ctx),
-                          onChanged: (v) => update(p.copyWith(familySafe: v)),
-                        ),
-                        _switchTile(
-                          icon: CupertinoIcons.forward_fill,
-                          iconColor: LokalTheme.teal,
-                          title: 'Allow Prompt Skips',
-                          subtitle: 'Skip cards without penalty in party games',
-                          value: p.allowSkips,
-                          primary: LokalTheme.primaryText(ctx),
-                          secondary: LokalTheme.secondaryText(ctx),
-                          onChanged: (v) => update(p.copyWith(allowSkips: v)),
-                        ),
-                        _switchTile(
-                          icon: CupertinoIcons.arrow_right_circle_fill,
-                          iconColor: LokalTheme.indigo,
-                          title: 'Auto-Advance Turns',
-                          value: p.autoAdvanceTurns,
-                          primary: LokalTheme.primaryText(ctx),
-                          secondary: LokalTheme.secondaryText(ctx),
-                          onChanged: (v) =>
-                              update(p.copyWith(autoAdvanceTurns: v)),
-                        ),
-                        GlassListTile(
-                          leading: const Icon(CupertinoIcons.repeat,
-                              size: 18, color: LokalTheme.purple),
-                          title: Text('Default Rounds',
-                              style: TextStyle(
-                                  color: LokalTheme.primaryText(ctx))),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              GlassStepper(
-                                value: p.defaultRounds.toDouble(),
-                                min: 3,
-                                max: 15,
-                                step: 1,
-                                onChanged: (v) => update(
-                                    p.copyWith(defaultRounds: v.toInt())),
+                  const SizedBox(height: 22),
+                  _header('PREFERENCES', secondary),
+                  GlassGroupedSection(
+                    surfaceStyle: GlassSurfaceStyle.solid,
+                    margin: EdgeInsets.zero,
+                    children: [
+                      GlassListTile(
+                        onTap: () => _pushSubPage(
+                          context,
+                          'Player Lists',
+                          (ctx, p, update) => [
+                            _switchTile(
+                              icon: CupertinoIcons.person_3_fill,
+                              iconColor: LokalTheme.blue,
+                              title: 'Use Player List',
+                              subtitle:
+                                  'Ask to load your saved players in Pass & Play games',
+                              value: p.usePlayerList,
+                              primary: LokalTheme.primaryText(ctx),
+                              secondary: LokalTheme.secondaryText(ctx),
+                              onChanged: (v) =>
+                                  update(p.copyWith(usePlayerList: v)),
+                            ),
+                            Opacity(
+                              opacity: p.usePlayerList ? 1.0 : 0.42,
+                              child: GlassListTile(
+                                onTap: p.usePlayerList
+                                    ? () => _managePlayerList(ctx)
+                                    : null,
+                                leading: Icon(
+                                  CupertinoIcons.person_crop_circle_badge_plus,
+                                  size: 18,
+                                  color: p.usePlayerList
+                                      ? LokalTheme.green
+                                      : LokalTheme.secondaryText(ctx),
+                                ),
+                                title: Text('Manage Player Lists',
+                                    style: TextStyle(
+                                        color: LokalTheme.primaryText(ctx))),
+                                subtitle: Text(
+                                  !p.usePlayerList
+                                      ? 'Turn on Use Player List to manage'
+                                      : (p.playerLists.isEmpty
+                                          ? 'No lists created yet'
+                                          : '${p.playerLists.length} ${p.playerLists.length == 1 ? "list" : "lists"} created'),
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      color: LokalTheme.secondaryText(ctx)),
+                                ),
+                                trailing: Icon(CupertinoIcons.chevron_right,
+                                    size: 15,
+                                    color: LokalTheme.secondaryText(ctx)),
                               ),
-                              const SizedBox(width: 8),
-                              Text('${p.defaultRounds}',
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      color: LokalTheme.blue)),
+                            ),
+                          ],
+                        ),
+                        leading: const Icon(CupertinoIcons.person_3_fill,
+                            size: 18, color: LokalTheme.blue),
+                        title: Text('Player Lists',
+                            style: TextStyle(color: primary)),
+                        subtitle: Text(
+                          prefs.usePlayerList
+                              ? '${prefs.playerLists.length} lists'
+                              : 'Off',
+                          style: TextStyle(fontSize: 12, color: secondary),
+                        ),
+                        trailing: Icon(CupertinoIcons.chevron_right,
+                            size: 15, color: secondary),
+                      ),
+                      GlassListTile(
+                        onTap: () => _pushSubPage(
+                          context,
+                          'Gameplay & Rules',
+                          (ctx, p, update) => [
+                            _switchTile(
+                              icon: CupertinoIcons.shield_lefthalf_fill,
+                              iconColor: LokalTheme.green,
+                              title: 'Family Safe (Under 18)',
+                              subtitle: 'Hides Date Night & adult prompts',
+                              value: p.familySafe,
+                              primary: LokalTheme.primaryText(ctx),
+                              secondary: LokalTheme.secondaryText(ctx),
+                              onChanged: (v) =>
+                                  update(p.copyWith(familySafe: v)),
+                            ),
+                            _switchTile(
+                              icon: CupertinoIcons.forward_fill,
+                              iconColor: LokalTheme.teal,
+                              title: 'Allow Prompt Skips',
+                              subtitle:
+                                  'Skip cards without penalty in party games',
+                              value: p.allowSkips,
+                              primary: LokalTheme.primaryText(ctx),
+                              secondary: LokalTheme.secondaryText(ctx),
+                              onChanged: (v) =>
+                                  update(p.copyWith(allowSkips: v)),
+                            ),
+                            _switchTile(
+                              icon: CupertinoIcons.arrow_right_circle_fill,
+                              iconColor: LokalTheme.indigo,
+                              title: 'Auto-Advance Turns',
+                              value: p.autoAdvanceTurns,
+                              primary: LokalTheme.primaryText(ctx),
+                              secondary: LokalTheme.secondaryText(ctx),
+                              onChanged: (v) =>
+                                  update(p.copyWith(autoAdvanceTurns: v)),
+                            ),
+                            GlassListTile(
+                              leading: const Icon(CupertinoIcons.repeat,
+                                  size: 18, color: LokalTheme.purple),
+                              title: Text('Default Rounds',
+                                  style: TextStyle(
+                                      color: LokalTheme.primaryText(ctx))),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  GlassStepper(
+                                    value: p.defaultRounds.toDouble(),
+                                    min: 3,
+                                    max: 15,
+                                    step: 1,
+                                    onChanged: (v) => update(
+                                        p.copyWith(defaultRounds: v.toInt())),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text('${p.defaultRounds}',
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          color: LokalTheme.blue)),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        leading: const Icon(CupertinoIcons.slider_horizontal_3,
+                            size: 18, color: LokalTheme.green),
+                        title: Text('Gameplay & Rules',
+                            style: TextStyle(color: primary)),
+                        subtitle: Text(
+                          '${prefs.defaultRounds} rounds · ${prefs.defaultTimerSeconds}s · ${prefs.familySafe ? "Family Safe" : "All Ages"}',
+                          style: TextStyle(fontSize: 12, color: secondary),
+                        ),
+                        trailing: Icon(CupertinoIcons.chevron_right,
+                            size: 15, color: secondary),
+                      ),
+                      GlassListTile(
+                        onTap: () => _pushSubPage(
+                          context,
+                          'LAN & Networking',
+                          (ctx, p, update) => [
+                            _switchTile(
+                              icon: CupertinoIcons.wifi,
+                              iconColor: LokalTheme.blue,
+                              title: 'Public LAN Rooms by Default',
+                              subtitle: 'Off = Private room by default',
+                              value: p.defaultLanPublic,
+                              primary: LokalTheme.primaryText(ctx),
+                              secondary: LokalTheme.secondaryText(ctx),
+                              onChanged: (v) =>
+                                  update(p.copyWith(defaultLanPublic: v)),
+                            ),
+                          ],
+                        ),
+                        leading: const Icon(CupertinoIcons.wifi,
+                            size: 18, color: LokalTheme.teal),
+                        title: Text('LAN & Networking',
+                            style: TextStyle(color: primary)),
+                        subtitle: Text(
+                          prefs.defaultLanPublic
+                              ? 'Default: Public'
+                              : 'Default: Private',
+                          style: TextStyle(fontSize: 12, color: secondary),
+                        ),
+                        trailing: Icon(CupertinoIcons.chevron_right,
+                            size: 15, color: secondary),
+                      ),
+                      GlassListTile(
+                        onTap: () => _pushSubPage(
+                          context,
+                          'Appearance & Feel',
+                          (ctx, p, update) => [
+                            _switchTile(
+                              icon: CupertinoIcons.moon_fill,
+                              iconColor: LokalTheme.indigo,
+                              title: 'Dark Liquid Glass',
+                              value: p.isDark,
+                              primary: LokalTheme.primaryText(ctx),
+                              secondary: LokalTheme.secondaryText(ctx),
+                              onChanged: (v) => update(p.copyWith(isDark: v)),
+                            ),
+                            _switchTile(
+                              icon: CupertinoIcons.hand_draw_fill,
+                              iconColor: LokalTheme.orange,
+                              title: 'Haptic Feedback',
+                              value: p.hapticsEnabled,
+                              primary: LokalTheme.primaryText(ctx),
+                              secondary: LokalTheme.secondaryText(ctx),
+                              onChanged: (v) =>
+                                  update(p.copyWith(hapticsEnabled: v)),
+                            ),
+                            _switchTile(
+                              icon: CupertinoIcons.speaker_2_fill,
+                              iconColor: LokalTheme.pink,
+                              title: 'Sound Effects',
+                              value: p.soundEffects,
+                              primary: LokalTheme.primaryText(ctx),
+                              secondary: LokalTheme.secondaryText(ctx),
+                              onChanged: (v) =>
+                                  update(p.copyWith(soundEffects: v)),
+                            ),
+                            _switchTile(
+                              icon: CupertinoIcons.textformat_size,
+                              iconColor: LokalTheme.green,
+                              title: 'Large Card Text',
+                              value: p.largeCardText,
+                              primary: LokalTheme.primaryText(ctx),
+                              secondary: LokalTheme.secondaryText(ctx),
+                              onChanged: (v) =>
+                                  update(p.copyWith(largeCardText: v)),
+                            ),
+                            _switchTile(
+                              icon: CupertinoIcons.sparkles,
+                              iconColor: LokalTheme.blue,
+                              title: 'Reduce Motion',
+                              value: p.reduceMotion,
+                              primary: LokalTheme.primaryText(ctx),
+                              secondary: LokalTheme.secondaryText(ctx),
+                              onChanged: (v) =>
+                                  update(p.copyWith(reduceMotion: v)),
+                            ),
+                          ],
+                        ),
+                        leading: const Icon(CupertinoIcons.paintbrush_fill,
+                            size: 18, color: LokalTheme.purple),
+                        title: Text('Appearance & Feel',
+                            style: TextStyle(color: primary)),
+                        subtitle: Text(
+                          '${prefs.isDark ? "Dark" : "Light"} · Haptics ${prefs.hapticsEnabled ? "On" : "Off"}',
+                          style: TextStyle(fontSize: 12, color: secondary),
+                        ),
+                        trailing: Icon(CupertinoIcons.chevron_right,
+                            size: 15, color: secondary),
+                      ),
+                    ],
+                  ),
+                  if (prefs.devOptionsUnlocked) ...[
+                    const SizedBox(height: 22),
+                    _header('DEVELOPER OPTIONS', secondary),
+                    GlassGroupedSection(
+                      surfaceStyle: GlassSurfaceStyle.solid,
+                      margin: EdgeInsets.zero,
+                      children: [
+                        GlassListTile(
+                          onTap: () => _pushSubPage(
+                            context,
+                            'Developer Options',
+                            (ctx, p, update) => [
+                              GlassListTile(
+                                onTap: () =>
+                                    Navigator.of(ctx, rootNavigator: true).push(
+                                  CupertinoPageRoute<void>(
+                                    builder: (_) => DeveloperInsightsScreen(
+                                      prefs: p,
+                                      lanSession: widget.lanSession,
+                                    ),
+                                  ),
+                                ),
+                                leading: const Icon(
+                                  CupertinoIcons.chart_bar_alt_fill,
+                                  size: 18,
+                                  color: LokalTheme.blue,
+                                ),
+                                title: Text('Developer Insights',
+                                    style: TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        color: LokalTheme.primaryText(ctx))),
+                                subtitle: Text(
+                                  'Build, device, game, LAN & self-check details',
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      color: LokalTheme.secondaryText(ctx)),
+                                ),
+                                trailing: Icon(CupertinoIcons.chevron_right,
+                                    size: 15,
+                                    color: LokalTheme.secondaryText(ctx)),
+                              ),
+                              GlassListTile(
+                                onTap: () => _openImportCustomJson(ctx),
+                                leading: const Icon(
+                                    CupertinoIcons.doc_text_fill,
+                                    size: 18,
+                                    color: LokalTheme.orange),
+                                title: Text('Import Custom JSON',
+                                    style: TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        color: LokalTheme.primaryText(ctx))),
+                                subtitle: Text(
+                                  'Import master JSON & view CUSTOM.md guide',
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      color: LokalTheme.secondaryText(ctx)),
+                                ),
+                                trailing: Icon(CupertinoIcons.chevron_right,
+                                    size: 15,
+                                    color: LokalTheme.secondaryText(ctx)),
+                              ),
+                              GlassListTile(
+                                onTap: () {
+                                  update(p.copyWith(customWordLists: const {}));
+                                  GlassToast.show(ctx,
+                                      message:
+                                          'Cleared all custom word lists.');
+                                },
+                                leading: const Icon(CupertinoIcons.trash,
+                                    size: 18, color: LokalTheme.red),
+                                title: const Text('Clear Custom Word Lists',
+                                    style: TextStyle(color: LokalTheme.red)),
+                              ),
+                              GlassListTile(
+                                onTap: () {
+                                  update(p.copyWith(devOptionsUnlocked: false));
+                                  Navigator.of(ctx).pop();
+                                },
+                                leading: const Icon(
+                                    CupertinoIcons.eye_slash_fill,
+                                    size: 18,
+                                    color: LokalTheme.red),
+                                title: const Text('Hide Developer Options',
+                                    style: TextStyle(color: LokalTheme.red)),
+                              ),
                             ],
                           ),
-                        ),
-                      ],
-                    ),
-                    leading: const Icon(CupertinoIcons.slider_horizontal_3,
-                        size: 18, color: LokalTheme.green),
-                    title: Text('Gameplay & Rules',
-                        style: TextStyle(color: primary)),
-                    subtitle: Text(
-                      '${prefs.defaultRounds} rounds · ${prefs.defaultTimerSeconds}s · ${prefs.familySafe ? "Family Safe" : "All Ages"}',
-                      style: TextStyle(fontSize: 12, color: secondary),
-                    ),
-                    trailing: Icon(CupertinoIcons.chevron_right,
-                        size: 15, color: secondary),
-                  ),
-                  GlassListTile(
-                    onTap: () => _pushSubPage(
-                      context,
-                      'LAN & Networking',
-                      (ctx, p, update) => [
-                        _switchTile(
-                          icon: CupertinoIcons.wifi,
-                          iconColor: LokalTheme.blue,
-                          title: 'Public LAN Rooms by Default',
-                          subtitle: 'Off = Private 4-char code by default',
-                          value: p.defaultLanPublic,
-                          primary: LokalTheme.primaryText(ctx),
-                          secondary: LokalTheme.secondaryText(ctx),
-                          onChanged: (v) =>
-                              update(p.copyWith(defaultLanPublic: v)),
-                        ),
-                      ],
-                    ),
-                    leading: const Icon(CupertinoIcons.wifi,
-                        size: 18, color: LokalTheme.teal),
-                    title: Text('LAN & Networking',
-                        style: TextStyle(color: primary)),
-                    subtitle: Text(
-                      prefs.defaultLanPublic
-                          ? 'Default: Public'
-                          : 'Default: Private',
-                      style: TextStyle(fontSize: 12, color: secondary),
-                    ),
-                    trailing: Icon(CupertinoIcons.chevron_right,
-                        size: 15, color: secondary),
-                  ),
-                  GlassListTile(
-                    onTap: () => _pushSubPage(
-                      context,
-                      'Appearance & Feel',
-                      (ctx, p, update) => [
-                        _switchTile(
-                          icon: CupertinoIcons.moon_fill,
-                          iconColor: LokalTheme.indigo,
-                          title: 'Dark Liquid Glass',
-                          value: p.isDark,
-                          primary: LokalTheme.primaryText(ctx),
-                          secondary: LokalTheme.secondaryText(ctx),
-                          onChanged: (v) => update(p.copyWith(isDark: v)),
-                        ),
-                        _switchTile(
-                          icon: CupertinoIcons.hand_draw_fill,
-                          iconColor: LokalTheme.orange,
-                          title: 'Haptic Feedback',
-                          value: p.hapticsEnabled,
-                          primary: LokalTheme.primaryText(ctx),
-                          secondary: LokalTheme.secondaryText(ctx),
-                          onChanged: (v) =>
-                              update(p.copyWith(hapticsEnabled: v)),
-                        ),
-                        _switchTile(
-                          icon: CupertinoIcons.speaker_2_fill,
-                          iconColor: LokalTheme.pink,
-                          title: 'Sound Effects',
-                          value: p.soundEffects,
-                          primary: LokalTheme.primaryText(ctx),
-                          secondary: LokalTheme.secondaryText(ctx),
-                          onChanged: (v) => update(p.copyWith(soundEffects: v)),
-                        ),
-                        _switchTile(
-                          icon: CupertinoIcons.textformat_size,
-                          iconColor: LokalTheme.green,
-                          title: 'Large Card Text',
-                          value: p.largeCardText,
-                          primary: LokalTheme.primaryText(ctx),
-                          secondary: LokalTheme.secondaryText(ctx),
-                          onChanged: (v) =>
-                              update(p.copyWith(largeCardText: v)),
-                        ),
-                        _switchTile(
-                          icon: CupertinoIcons.sparkles,
-                          iconColor: LokalTheme.blue,
-                          title: 'Reduce Motion',
-                          value: p.reduceMotion,
-                          primary: LokalTheme.primaryText(ctx),
-                          secondary: LokalTheme.secondaryText(ctx),
-                          onChanged: (v) => update(p.copyWith(reduceMotion: v)),
-                        ),
-                      ],
-                    ),
-                    leading: const Icon(CupertinoIcons.paintbrush_fill,
-                        size: 18, color: LokalTheme.purple),
-                    title: Text('Appearance & Feel',
-                        style: TextStyle(color: primary)),
-                    subtitle: Text(
-                      '${prefs.isDark ? "Dark" : "Light"} · Haptics ${prefs.hapticsEnabled ? "On" : "Off"}',
-                      style: TextStyle(fontSize: 12, color: secondary),
-                    ),
-                    trailing: Icon(CupertinoIcons.chevron_right,
-                        size: 15, color: secondary),
-                  ),
-                ],
-              ),
-
-              if (prefs.devOptionsUnlocked) ...[
-                const SizedBox(height: 22),
-                _header('DEVELOPER OPTIONS', secondary),
-                GlassGroupedSection(
-                  surfaceStyle: GlassSurfaceStyle.solid,
-                  margin: EdgeInsets.zero,
-                  children: [
-                    GlassListTile(
-                      onTap: () => _pushSubPage(
-                        context,
-                        'Developer Options',
-                        (ctx, p, update) => [
-                          GlassListTile(
-                            onTap: () => _openImportCustomJson(ctx),
-                            leading: const Icon(CupertinoIcons.doc_text_fill,
-                                size: 18, color: LokalTheme.orange),
-                            title: Text('Import Custom JSON',
-                                style: TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    color: LokalTheme.primaryText(ctx))),
-                            subtitle: Text(
-                              'Import master JSON & view CUSTOM.md guide',
+                          leading: const Icon(CupertinoIcons.wrench_fill,
+                              size: 18, color: LokalTheme.orange),
+                          title: Text('Developer Options',
                               style: TextStyle(
-                                  fontSize: 12,
-                                  color: LokalTheme.secondaryText(ctx)),
-                            ),
-                            trailing: Icon(CupertinoIcons.chevron_right,
-                                size: 15,
-                                color: LokalTheme.secondaryText(ctx)),
+                                  fontWeight: FontWeight.w600, color: primary)),
+                          subtitle: Text(
+                            'Update word lists & LAN sync tools',
+                            style: TextStyle(fontSize: 12, color: secondary),
                           ),
-                          GlassListTile(
-                            onTap: () {
-                              update(p.copyWith(customWordLists: const {}));
-                              GlassToast.show(ctx,
-                                  message: 'Cleared all custom word lists.');
-                            },
-                            leading: const Icon(CupertinoIcons.trash,
-                                size: 18, color: LokalTheme.red),
-                            title: const Text('Clear Custom Word Lists',
-                                style: TextStyle(color: LokalTheme.red)),
-                          ),
-                          GlassListTile(
-                            onTap: () {
-                              update(p.copyWith(devOptionsUnlocked: false));
-                              Navigator.of(ctx).pop();
-                            },
-                            leading: const Icon(CupertinoIcons.eye_slash_fill,
-                                size: 18, color: LokalTheme.red),
-                            title: const Text('Hide Developer Options',
-                                style: TextStyle(color: LokalTheme.red)),
-                          ),
-                        ],
-                      ),
-                      leading: const Icon(CupertinoIcons.wrench_fill,
-                          size: 18, color: LokalTheme.orange),
-                      title: Text('Developer Options',
-                          style: TextStyle(
-                              fontWeight: FontWeight.w600, color: primary)),
-                      subtitle: Text(
-                        'Update word lists & LAN sync tools',
-                        style: TextStyle(fontSize: 12, color: secondary),
-                      ),
-                      trailing: Icon(CupertinoIcons.chevron_right,
-                          size: 15, color: secondary),
+                          trailing: Icon(CupertinoIcons.chevron_right,
+                              size: 15, color: secondary),
+                        ),
+                      ],
                     ),
                   ],
-                ),
-              ],
-
-              const SizedBox(height: 22),
-              _header('ABOUT LOKAL', secondary),
-              GlassGroupedSection(
-                surfaceStyle: GlassSurfaceStyle.solid,
-                margin: EdgeInsets.zero,
-                children: [
-                  GlassListTile(
-                    onTap: _onTapLokal,
-                    leading: ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: Image.asset(
-                        'assets/images/lokal_logo.png',
-                        width: 34,
-                        height: 34,
+                  const SizedBox(height: 22),
+                  _header('ABOUT LOKAL', secondary),
+                  GlassGroupedSection(
+                    surfaceStyle: GlassSurfaceStyle.solid,
+                    margin: EdgeInsets.zero,
+                    children: [
+                      GlassListTile(
+                        onTap: _onTapLokal,
+                        leading: ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: Image.asset(
+                            'assets/images/lokal_logo.png',
+                            width: 34,
+                            height: 34,
+                          ),
+                        ),
+                        title: Text('LOKAL',
+                            style: TextStyle(
+                                fontWeight: FontWeight.w700, color: primary)),
+                        subtitle: Text('Offline Party & LAN Gamebox',
+                            style: TextStyle(fontSize: 12, color: secondary)),
+                        trailing: Text('${GameCatalog.all.length} Games',
+                            style: TextStyle(color: secondary)),
                       ),
-                    ),
-                    title: Text('LOKAL',
-                        style: TextStyle(
-                            fontWeight: FontWeight.w700, color: primary)),
-                    subtitle: Text('Offline Party & LAN Gamebox',
-                        style: TextStyle(fontSize: 12, color: secondary)),
-                    trailing: Text('${GameCatalog.all.length} Games',
-                        style: TextStyle(color: secondary)),
+                      GlassListTile(
+                        leading: Icon(CupertinoIcons.wifi_slash,
+                            size: 18, color: secondary),
+                        title: Text('Offline LAN Engine',
+                            style: TextStyle(color: primary)),
+                        trailing: Text('Wi-Fi / Hotspot',
+                            style: TextStyle(color: secondary)),
+                      ),
+                      GlassListTile(
+                        onTap: () => _openBugReportSheet(context),
+                        leading: const Icon(CupertinoIcons.ant_fill,
+                            size: 18, color: LokalTheme.orange),
+                        title: Text('Report a Bug on GitHub',
+                            style: TextStyle(color: primary)),
+                        subtitle: Text(
+                          'Pre-filled mobile issue link',
+                          style: TextStyle(fontSize: 12, color: secondary),
+                        ),
+                        trailing: Icon(CupertinoIcons.chevron_right,
+                            size: 15, color: secondary),
+                      ),
+                      GlassListTile(
+                        leading: Icon(CupertinoIcons.tag_fill,
+                            size: 18, color: secondary),
+                        title:
+                            Text('Version', style: TextStyle(color: primary)),
+                        trailing: Text('1.0.1 · Free & Ad-Free',
+                            style: TextStyle(color: secondary)),
+                      ),
+                    ],
                   ),
-                  GlassListTile(
-                    leading: Icon(CupertinoIcons.wifi_slash,
-                        size: 18, color: secondary),
-                    title: Text('Offline LAN Engine',
-                        style: TextStyle(color: primary)),
-                    trailing: Text('Wi-Fi / Hotspot',
-                        style: TextStyle(color: secondary)),
-                  ),
-                  GlassListTile(
-                    onTap: () => _openBugReportSheet(context),
-                    leading: const Icon(CupertinoIcons.ant_fill,
-                        size: 18, color: LokalTheme.orange),
-                    title: Text('Report a Bug on GitHub',
-                        style: TextStyle(color: primary)),
-                    subtitle: Text(
-                      'Pre-filled mobile issue link',
-                      style: TextStyle(fontSize: 12, color: secondary),
-                    ),
-                    trailing: Icon(CupertinoIcons.chevron_right,
-                        size: 15, color: secondary),
-                  ),
-                  GlassListTile(
-                    leading: Icon(CupertinoIcons.tag_fill,
-                        size: 18, color: secondary),
-                    title: Text('Version', style: TextStyle(color: primary)),
-                    trailing: Text('1.0.0 · Free & Ad-Free',
-                        style: TextStyle(color: secondary)),
-                  ),
-                ],
+                ]),
               ),
-            ]),
-          ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 

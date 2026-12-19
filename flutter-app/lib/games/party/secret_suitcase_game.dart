@@ -73,7 +73,8 @@ class _SecretSuitcaseGameScreenState extends State<SecretSuitcaseGameScreen> {
   }
 
   void _onLan() {
-    if (mounted && !isHost) setState(() => _players = widget.lanSession!.players);
+    if (mounted && !isHost)
+      setState(() => _players = widget.lanSession!.players);
   }
 
   void _onReplay() {
@@ -87,21 +88,24 @@ class _SecretSuitcaseGameScreenState extends State<SecretSuitcaseGameScreen> {
     }
   }
 
-  void _onClientAction(String pid, String action, Map<String, dynamic> payload) {
+  void _onClientAction(
+      String pid, String action, Map<String, dynamic> payload) {
     final activeId = _players[_activeIdx].id;
     final targetId = _players[(_activeIdx + 1) % _players.length].id;
     if (action == 'claim' && pid == activeId && _phase == 'peek') {
       _claimedName = payload['claimed']?.toString() ?? _realItem.name;
       _phase = 'challenge';
       _syncLan();
-    } else if (action == 'respond' && pid == targetId && _phase == 'challenge') {
+    } else if (action == 'respond' &&
+        pid == targetId &&
+        _phase == 'challenge') {
       _resolve(payload['open'] == true);
     }
   }
 
   void _dealSuitcase() {
-    _realItem = BudgetData
-        .suitcaseItems[_rng.nextInt(BudgetData.suitcaseItems.length)];
+    _realItem =
+        BudgetData.suitcaseItems[_rng.nextInt(BudgetData.suitcaseItems.length)];
     _claimedName = null;
     _outcomeText = '';
     _phase = 'peek';
@@ -180,7 +184,8 @@ class _SecretSuitcaseGameScreenState extends State<SecretSuitcaseGameScreen> {
 
     final pub = isLan && !isHost ? widget.lanSession!.publicState : null;
     final phase = pub != null ? (pub['phase']?.toString() ?? 'peek') : _phase;
-    final activeIdx = pub != null ? ((pub['activeIdx'] as num?)?.toInt() ?? 0) : _activeIdx;
+    final activeIdx =
+        pub != null ? ((pub['activeIdx'] as num?)?.toInt() ?? 0) : _activeIdx;
     final packer = _players[activeIdx % _players.length];
     final inspector = _players[(activeIdx + 1) % _players.length];
     final round = pub != null ? ((pub['round'] as num?)?.toInt() ?? 1) : _round;
@@ -200,7 +205,8 @@ class _SecretSuitcaseGameScreenState extends State<SecretSuitcaseGameScreen> {
               },
               actions: [
                 GlassIconButton(
-                  icon: Icon(CupertinoIcons.question_circle, size: 18, color: primary),
+                  icon: Icon(CupertinoIcons.question_circle,
+                      size: 18, color: primary),
                   onPressed: () => showGameRulesSheet(context, widget.game),
                 ),
               ],
@@ -208,8 +214,10 @@ class _SecretSuitcaseGameScreenState extends State<SecretSuitcaseGameScreen> {
             Expanded(
               child: switch (phase) {
                 'peek' => _buildPeek(primary, secondary, card, border, packer),
-                'challenge' => _buildChallenge(primary, secondary, card, border, packer, inspector, pub),
-                'outcome' => _buildOutcome(primary, secondary, card, border, pub),
+                'challenge' => _buildChallenge(
+                    primary, secondary, card, border, packer, inspector, pub),
+                'outcome' =>
+                  _buildOutcome(primary, secondary, card, border, pub),
                 _ => GameEndView(
                     title: 'Suitcase Master!',
                     subtitle: 'Sharpest bluffer and inspector wins.',
@@ -236,12 +244,14 @@ class _SecretSuitcaseGameScreenState extends State<SecretSuitcaseGameScreen> {
     );
   }
 
-  Widget _buildPeek(Color primary, Color secondary, Color card, Color border, Player packer) {
+  Widget _buildPeek(
+      Color primary, Color secondary, Color card, Color border, Player packer) {
     final isMine = !isLan || packer.id == widget.prefs.deviceId;
     if (!isMine) {
       return Center(
         child: Text('${packer.name} is packing & declaring their suitcase…',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: secondary)),
+            style: TextStyle(
+                fontSize: 16, fontWeight: FontWeight.w600, color: secondary)),
       );
     }
 
@@ -251,9 +261,12 @@ class _SecretSuitcaseGameScreenState extends State<SecretSuitcaseGameScreen> {
     final isContra = isLan
         ? (widget.lanSession!.privateState['contraband'] == true)
         : _realItem.isContraband;
-    final bluffOptions = BudgetData.suitcaseItems.where((x) => !x.isContraband).take(3).toList();
+    final bluffOptions =
+        BudgetData.suitcaseItems.where((x) => !x.isContraband).take(3).toList();
 
     Widget claimPicker = Column(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Text(
           isContra ? '$itemName (CONTRABAND!)' : itemName,
@@ -277,11 +290,13 @@ class _SecretSuitcaseGameScreenState extends State<SecretSuitcaseGameScreen> {
             style: GlassButtonStyle.prominent,
             tintColor: LokalTheme.green,
             child: Text('Tell Truth: "$itemName"',
-                style: const TextStyle(fontWeight: FontWeight.w600, color: CupertinoColors.white)),
+                style: const TextStyle(
+                    fontWeight: FontWeight.w600, color: CupertinoColors.white)),
           ),
           const SizedBox(height: 8),
         ],
-        for (final opt in bluffOptions.where((o) => o.name != itemName).take(2)) ...[
+        for (final opt
+            in bluffOptions.where((o) => o.name != itemName).take(2)) ...[
           GlassButton.custom(
             onTap: () => _submitClaim(opt.name),
             width: double.infinity,
@@ -290,17 +305,19 @@ class _SecretSuitcaseGameScreenState extends State<SecretSuitcaseGameScreen> {
             style: GlassButtonStyle.filled,
             tintColor: widget.game.accent,
             child: Text('Bluff: "${opt.name}"',
-                style: TextStyle(fontWeight: FontWeight.w600, color: widget.game.accent)),
+                style: TextStyle(
+                    fontWeight: FontWeight.w600, color: widget.game.accent)),
           ),
           const SizedBox(height: 8),
         ],
       ],
     );
 
-    if (isLan) {
-      return Padding(
-        padding: const EdgeInsets.all(20),
-        child: Center(
+    return Padding(
+      padding: const EdgeInsets.all(20),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 620),
           child: Container(
             padding: const EdgeInsets.all(22),
             decoration: BoxDecoration(
@@ -311,16 +328,7 @@ class _SecretSuitcaseGameScreenState extends State<SecretSuitcaseGameScreen> {
             child: claimPicker,
           ),
         ),
-      );
-    }
-
-    return PassDeviceCurtain(
-      player: packer,
-      instruction: 'Tap to inspect your suitcase & choose your claim',
-      accent: widget.game.accent,
-      nextButtonLabel: 'Confirm',
-      revealedContent: claimPicker,
-      onDone: () {},
+      ),
     );
   }
 
@@ -344,7 +352,9 @@ class _SecretSuitcaseGameScreenState extends State<SecretSuitcaseGameScreen> {
     Player inspector,
     Map<String, dynamic>? pub,
   ) {
-    final claimed = pub != null ? pub['claimedName']?.toString() ?? '' : (_claimedName ?? '');
+    final claimed = pub != null
+        ? pub['claimedName']?.toString() ?? ''
+        : (_claimedName ?? '');
     final canAct = !isLan || inspector.id == widget.prefs.deviceId;
 
     return Padding(
@@ -356,7 +366,8 @@ class _SecretSuitcaseGameScreenState extends State<SecretSuitcaseGameScreen> {
           const SizedBox(height: 12),
           Text('${packer.name} hands the suitcase to ${inspector.name}:',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: secondary)),
+              style: TextStyle(
+                  fontSize: 16, fontWeight: FontWeight.w600, color: secondary)),
           const SizedBox(height: 16),
           Container(
             width: double.infinity,
@@ -364,12 +375,14 @@ class _SecretSuitcaseGameScreenState extends State<SecretSuitcaseGameScreen> {
             decoration: BoxDecoration(
               color: card,
               borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: widget.game.accent.withValues(alpha: 0.45)),
+              border:
+                  Border.all(color: widget.game.accent.withValues(alpha: 0.45)),
             ),
             child: Text(
               '"Inside is a $claimed."',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: primary),
+              style: TextStyle(
+                  fontSize: 24, fontWeight: FontWeight.w700, color: primary),
             ),
           ),
           const SizedBox(height: 24),
@@ -380,7 +393,8 @@ class _SecretSuitcaseGameScreenState extends State<SecretSuitcaseGameScreen> {
                   child: GlassButton.custom(
                     onTap: () {
                       if (isLan && !isHost) {
-                        widget.lanSession!.sendAction('respond', {'open': false});
+                        widget.lanSession!
+                            .sendAction('respond', {'open': false});
                       } else {
                         _resolve(false);
                       }
@@ -390,7 +404,9 @@ class _SecretSuitcaseGameScreenState extends State<SecretSuitcaseGameScreen> {
                     style: GlassButtonStyle.filled,
                     tintColor: LokalTheme.green,
                     child: const Text('Trust (+1)',
-                        style: TextStyle(fontWeight: FontWeight.w600, color: LokalTheme.green)),
+                        style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: LokalTheme.green)),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -398,7 +414,8 @@ class _SecretSuitcaseGameScreenState extends State<SecretSuitcaseGameScreen> {
                   child: GlassButton.custom(
                     onTap: () {
                       if (isLan && !isHost) {
-                        widget.lanSession!.sendAction('respond', {'open': true});
+                        widget.lanSession!
+                            .sendAction('respond', {'open': true});
                       } else {
                         _resolve(true);
                       }
@@ -408,7 +425,9 @@ class _SecretSuitcaseGameScreenState extends State<SecretSuitcaseGameScreen> {
                     style: GlassButtonStyle.prominent,
                     tintColor: LokalTheme.red,
                     child: const Text('Open It!',
-                        style: TextStyle(fontWeight: FontWeight.w600, color: CupertinoColors.white)),
+                        style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: CupertinoColors.white)),
                   ),
                 ),
               ],
@@ -428,7 +447,8 @@ class _SecretSuitcaseGameScreenState extends State<SecretSuitcaseGameScreen> {
     Color border,
     Map<String, dynamic>? pub,
   ) {
-    final text = pub != null ? pub['outcomeText']?.toString() ?? '' : _outcomeText;
+    final text =
+        pub != null ? pub['outcomeText']?.toString() ?? '' : _outcomeText;
     return Padding(
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -445,7 +465,11 @@ class _SecretSuitcaseGameScreenState extends State<SecretSuitcaseGameScreen> {
             child: Text(
               text,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 20, height: 1.4, fontWeight: FontWeight.w700, color: primary),
+              style: TextStyle(
+                  fontSize: 20,
+                  height: 1.4,
+                  fontWeight: FontWeight.w700,
+                  color: primary),
             ),
           ),
           const SizedBox(height: 24),
@@ -458,7 +482,10 @@ class _SecretSuitcaseGameScreenState extends State<SecretSuitcaseGameScreen> {
               style: GlassButtonStyle.prominent,
               tintColor: widget.game.accent,
               child: const Text('Next Suitcase',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: CupertinoColors.white)),
+                  style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: CupertinoColors.white)),
             ),
         ],
       ),

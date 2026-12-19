@@ -4,6 +4,17 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val releaseSigning = listOf(
+    "LOKAL_RELEASE_STORE_FILE",
+    "LOKAL_RELEASE_STORE_PASSWORD",
+    "LOKAL_RELEASE_KEY_ALIAS",
+    "LOKAL_RELEASE_KEY_PASSWORD",
+).associateWith { System.getenv(it) }
+val hasReleaseSigning = releaseSigning.values.all { !it.isNullOrBlank() }
+if (releaseSigning.values.any { it != null } && !hasReleaseSigning) {
+    throw GradleException("Set all LOKAL_RELEASE_* environment variables to sign release builds.")
+}
+
 android {
     namespace = "app.lokal.lokal"
     compileSdk = flutter.compileSdkVersion
@@ -29,11 +40,22 @@ android {
         versionName = flutter.versionName
     }
 
+    if (hasReleaseSigning) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(requireNotNull(releaseSigning["LOKAL_RELEASE_STORE_FILE"]))
+                storePassword = requireNotNull(releaseSigning["LOKAL_RELEASE_STORE_PASSWORD"])
+                keyAlias = requireNotNull(releaseSigning["LOKAL_RELEASE_KEY_ALIAS"])
+                keyPassword = requireNotNull(releaseSigning["LOKAL_RELEASE_KEY_PASSWORD"])
+            }
+        }
+    }
+
     buildTypes {
-        release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+        getByName("release") {
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 }

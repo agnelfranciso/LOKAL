@@ -73,7 +73,8 @@ class _TenTangleGameScreenState extends State<TenTangleGameScreen> {
   }
 
   void _onLan() {
-    if (mounted && !isHost) setState(() => _players = widget.lanSession!.players);
+    if (mounted && !isHost)
+      setState(() => _players = widget.lanSession!.players);
   }
 
   void _onReplay() {
@@ -87,7 +88,8 @@ class _TenTangleGameScreenState extends State<TenTangleGameScreen> {
     }
   }
 
-  void _onClientAction(String pid, String action, Map<String, dynamic> payload) {
+  void _onClientAction(
+      String pid, String action, Map<String, dynamic> payload) {
     if (action == 'submit_guesses' && pid == _players[_guesserIdx].id) {
       final raw = (payload['guesses'] as Map?)?.cast<String, dynamic>() ?? {};
       _guesses = raw.map((k, v) => MapEntry(k, (v as num).toInt()));
@@ -96,8 +98,8 @@ class _TenTangleGameScreenState extends State<TenTangleGameScreen> {
   }
 
   void _newRound() {
-    _scenario = ClassicsData
-        .tenTangleScenarios[_rng.nextInt(ClassicsData.tenTangleScenarios.length)];
+    _scenario = ClassicsData.tenTangleScenarios[
+        _rng.nextInt(ClassicsData.tenTangleScenarios.length)];
     final nums = List<int>.generate(10, (i) => i + 1)..shuffle(_rng);
     _secretNumbers = {};
     _guesses = {};
@@ -180,10 +182,13 @@ class _TenTangleGameScreenState extends State<TenTangleGameScreen> {
     final border = LokalTheme.border(context);
 
     final pub = isLan && !isHost ? widget.lanSession!.publicState : null;
-    final phase = pub != null ? (pub['phase']?.toString() ?? 'perform') : _phase;
-    final guesserIdx = pub != null ? ((pub['guesserIdx'] as num?)?.toInt() ?? 0) : _guesserIdx;
+    final phase =
+        pub != null ? (pub['phase']?.toString() ?? 'perform') : _phase;
+    final guesserIdx =
+        pub != null ? ((pub['guesserIdx'] as num?)?.toInt() ?? 0) : _guesserIdx;
     final guesser = _players[guesserIdx % _players.length];
-    final scenario = pub != null ? (pub['scenario']?.toString() ?? '') : _scenario;
+    final scenario =
+        pub != null ? (pub['scenario']?.toString() ?? '') : _scenario;
     final round = pub != null ? ((pub['round'] as num?)?.toInt() ?? 1) : _round;
 
     return CupertinoPageScaffold(
@@ -193,7 +198,8 @@ class _TenTangleGameScreenState extends State<TenTangleGameScreen> {
           children: [
             GameTopBar(
               title: 'Ten Tangle',
-              subtitle: 'Round $round of $_maxRounds · Guesser: ${guesser.name}',
+              subtitle:
+                  'Round $round of $_maxRounds · Guesser: ${guesser.name}',
               accent: widget.game.accent,
               onClose: () async {
                 if (isLan) await widget.lanSession!.leaveOrClose();
@@ -201,7 +207,8 @@ class _TenTangleGameScreenState extends State<TenTangleGameScreen> {
               },
               actions: [
                 GlassIconButton(
-                  icon: Icon(CupertinoIcons.question_circle, size: 18, color: primary),
+                  icon: Icon(CupertinoIcons.question_circle,
+                      size: 18, color: primary),
                   onPressed: () => showGameRulesSheet(context, widget.game),
                 ),
               ],
@@ -209,7 +216,8 @@ class _TenTangleGameScreenState extends State<TenTangleGameScreen> {
             Expanded(
               child: switch (phase) {
                 'reveal' => _buildPassReveal(primary, secondary),
-                'perform' => _buildPerform(primary, secondary, card, border, guesser, scenario),
+                'perform' => _buildPerform(
+                    primary, secondary, card, border, guesser, scenario),
                 'score' => _buildScore(primary, secondary, card, border, pub),
                 _ => GameEndView(
                     title: 'Ten Tangle Champion!',
@@ -246,9 +254,14 @@ class _TenTangleGameScreenState extends State<TenTangleGameScreen> {
       accent: widget.game.accent,
       nextButtonLabel: 'Hide & Pass',
       revealedContent: Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Text('$numVal / 10',
-              style: TextStyle(fontSize: 48, fontWeight: FontWeight.w700, color: widget.game.accent)),
+              style: TextStyle(
+                  fontSize: 48,
+                  fontWeight: FontWeight.w700,
+                  color: widget.game.accent)),
           const SizedBox(height: 8),
           Text('1 = Horrible/Awkward · 10 = Absolute Perfection',
               textAlign: TextAlign.center,
@@ -278,7 +291,9 @@ class _TenTangleGameScreenState extends State<TenTangleGameScreen> {
     String scenario,
   ) {
     final iAmGuesser = !isLan || guesser.id == widget.prefs.deviceId;
-    final myNum = isLan ? ((widget.lanSession!.privateState['number'] as num?)?.toInt() ?? 0) : 0;
+    final myNum = isLan
+        ? ((widget.lanSession!.privateState['number'] as num?)?.toInt() ?? 0)
+        : 0;
 
     return ListView(
       padding: const EdgeInsets.all(20),
@@ -288,34 +303,47 @@ class _TenTangleGameScreenState extends State<TenTangleGameScreen> {
           decoration: BoxDecoration(
             color: card,
             borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: widget.game.accent.withValues(alpha: 0.45)),
+            border:
+                Border.all(color: widget.game.accent.withValues(alpha: 0.45)),
           ),
           child: Column(
             children: [
               Text('SCENARIO',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: widget.game.accent)),
+                  style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: widget.game.accent)),
               const SizedBox(height: 8),
               Text(scenario,
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: primary)),
+                  style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: primary)),
               if (isLan && !iAmGuesser && myNum > 0) ...[
                 const SizedBox(height: 14),
                 Text('Your Secret Intensity: $myNum / 10',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: LokalTheme.orange)),
+                    style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: LokalTheme.orange)),
               ],
             ],
           ),
         ),
         const SizedBox(height: 18),
         if (iAmGuesser) ...[
-          Text('${guesser.name}, guess each player’s 1–10 number after they act:',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: secondary)),
+          Text(
+              '${guesser.name}, guess each player’s 1–10 number after they act:',
+              style: TextStyle(
+                  fontSize: 14, fontWeight: FontWeight.w600, color: secondary)),
           const SizedBox(height: 12),
           for (final p in _players)
             if (p.id != guesser.id)
               Container(
                 margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(
                   color: card,
                   borderRadius: BorderRadius.circular(16),
@@ -327,11 +355,15 @@ class _TenTangleGameScreenState extends State<TenTangleGameScreen> {
                       children: [
                         PlayerAvatar(player: p, size: 32),
                         const SizedBox(width: 10),
-                        Text(p.name, style: TextStyle(fontWeight: FontWeight.w600, color: primary)),
+                        Text(p.name,
+                            style: TextStyle(
+                                fontWeight: FontWeight.w600, color: primary)),
                         const Spacer(),
                         Text('${_guesses[p.id] ?? 5}',
                             style: TextStyle(
-                                fontSize: 18, fontWeight: FontWeight.w700, color: widget.game.accent)),
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                                color: widget.game.accent)),
                       ],
                     ),
                     GlassSlider(
@@ -339,7 +371,8 @@ class _TenTangleGameScreenState extends State<TenTangleGameScreen> {
                       min: 1,
                       max: 10,
                       divisions: 9,
-                      onChanged: (v) => setState(() => _guesses[p.id] = v.round()),
+                      onChanged: (v) =>
+                          setState(() => _guesses[p.id] = v.round()),
                     ),
                   ],
                 ),
@@ -348,7 +381,8 @@ class _TenTangleGameScreenState extends State<TenTangleGameScreen> {
           GlassButton.custom(
             onTap: () {
               if (isLan && !isHost) {
-                widget.lanSession!.sendAction('submit_guesses', {'guesses': _guesses});
+                widget.lanSession!
+                    .sendAction('submit_guesses', {'guesses': _guesses});
               } else {
                 _scoreRound();
               }
@@ -359,10 +393,14 @@ class _TenTangleGameScreenState extends State<TenTangleGameScreen> {
             style: GlassButtonStyle.prominent,
             tintColor: widget.game.accent,
             child: const Text('Lock In Guesses',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: CupertinoColors.white)),
+                style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: CupertinoColors.white)),
           ),
         ] else
-          Text('Act out the scenario at your secret level! ${guesser.name} is guessing…',
+          Text(
+              'Act out the scenario at your secret level! ${guesser.name} is guessing…',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 15, color: secondary)),
       ],
@@ -387,7 +425,8 @@ class _TenTangleGameScreenState extends State<TenTangleGameScreen> {
       padding: const EdgeInsets.all(20),
       children: [
         Text('Round $_round Results',
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: primary)),
+            style: TextStyle(
+                fontSize: 22, fontWeight: FontWeight.w700, color: primary)),
         const SizedBox(height: 12),
         GlassGroupedSection(
           surfaceStyle: GlassSurfaceStyle.solid,
@@ -403,7 +442,9 @@ class _TenTangleGameScreenState extends State<TenTangleGameScreen> {
                     style: TextStyle(fontSize: 13, color: secondary),
                   ),
                   trailing: Text('${p.score} pts',
-                      style: TextStyle(fontWeight: FontWeight.w700, color: widget.game.accent)),
+                      style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: widget.game.accent)),
                 ),
           ],
         ),
@@ -418,7 +459,10 @@ class _TenTangleGameScreenState extends State<TenTangleGameScreen> {
             tintColor: widget.game.accent,
             child: Text(
               _round >= _maxRounds ? 'Final Results' : 'Next Round',
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: CupertinoColors.white),
+              style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: CupertinoColors.white),
             ),
           ),
       ],

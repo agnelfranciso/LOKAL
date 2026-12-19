@@ -53,12 +53,15 @@ class GameLauncher {
     required ValueChanged<UserPrefs> onUpdatePrefs,
     required LanSession lanSession,
   }) {
-    return _buildScreen(
-      game: game,
-      players: lanSession.players,
-      prefs: prefs,
-      onUpdatePrefs: onUpdatePrefs,
-      lanSession: lanSession,
+    return AnimatedBuilder(
+      animation: lanSession,
+      builder: (_, __) => _buildScreen(
+        game: game,
+        players: lanSession.players,
+        prefs: prefs,
+        onUpdatePrefs: onUpdatePrefs,
+        lanSession: lanSession,
+      ),
     );
   }
 
@@ -85,38 +88,38 @@ class GameLauncher {
           game: game, players: players, prefs: prefs, lanSession: lanSession),
 
       // Party & Group
-      'hot_bomb' || 'hot_bomb_duel' => HotBombGameScreen(
-          game: game, players: players, prefs: prefs),
-      'letterburg' => LetterburgGameScreen(
-          game: game, players: players, prefs: prefs),
+      'hot_bomb' ||
+      'hot_bomb_duel' =>
+        HotBombGameScreen(game: game, players: players, prefs: prefs),
+      'letterburg' =>
+        LetterburgGameScreen(game: game, players: players, prefs: prefs),
       'twenty_challenge' => TwentyChallengeGameScreen(
           game: game, players: players, prefs: prefs, lanSession: lanSession),
-      'touchdown' => TouchdownGameScreen(
-          game: game, players: players, prefs: prefs),
+      'touchdown' =>
+        TouchdownGameScreen(game: game, players: players, prefs: prefs),
       'secret_suitcase' => SecretSuitcaseGameScreen(
           game: game, players: players, prefs: prefs, lanSession: lanSession),
 
       // Game Night Classics
-      'tilt_it' => TiltItGameScreen(
-          game: game, players: players, prefs: prefs),
-      'charades' => CharadesGameScreen(
-          game: game, players: players, prefs: prefs),
+      'tilt_it' => TiltItGameScreen(game: game, players: players, prefs: prefs),
+      'charades' =>
+        CharadesGameScreen(game: game, players: players, prefs: prefs),
       'who_am_i' => WhoAmIGameScreen(
           game: game, players: players, prefs: prefs, lanSession: lanSession),
-      'wrong_answers_only' => WrongAnswersOnlyGameScreen(
-          game: game, players: players, prefs: prefs),
+      'wrong_answers_only' =>
+        WrongAnswersOnlyGameScreen(game: game, players: players, prefs: prefs),
       'ten_tangle' => TenTangleGameScreen(
           game: game, players: players, prefs: prefs, lanSession: lanSession),
       'comedy_god' => ComedyGodGameScreen(
           game: game, players: players, prefs: prefs, lanSession: lanSession!),
-      'fast_money' => FastMoneyGameScreen(
-          game: game, players: players, prefs: prefs, lanSession: lanSession),
+      'fast_money' =>
+        FastMoneyGameScreen(game: game, players: players, prefs: prefs),
       'go_big' => GoBigGameScreen(
           game: game, players: players, prefs: prefs, lanSession: lanSession),
       'fake_story' => FakeStoryGameScreen(
           game: game, players: players, prefs: prefs, lanSession: lanSession!),
-      'mirror_mirror' => MirrorMirrorGameScreen(
-          game: game, players: players, prefs: prefs),
+      'mirror_mirror' =>
+        MirrorMirrorGameScreen(game: game, players: players, prefs: prefs),
 
       // Prompt & Deck Games (Party + Date Night)
       _ => PromptDeckGameScreen(

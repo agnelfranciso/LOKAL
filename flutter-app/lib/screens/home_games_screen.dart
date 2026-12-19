@@ -109,217 +109,225 @@ class _HomeGamesScreenState extends State<HomeGamesScreen> {
     }).toList();
     final games = _filteredGames;
 
-    return CustomScrollView(
-      physics: const BouncingScrollPhysics(
-        parent: AlwaysScrollableScrollPhysics(),
-      ),
-      slivers: [
-        SliverPadding(
-          padding: EdgeInsets.fromLTRB(16, topPad, 16, 8),
-          sliver: SliverList(
-            delegate: SliverChildListDelegate([
-              // Search Bar
-              CupertinoSearchTextField(
-                placeholder: 'Search 32 party games…',
-                backgroundColor: card,
-                borderRadius: BorderRadius.circular(14),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
-                style: TextStyle(color: primary, fontSize: 15),
-                placeholderStyle: TextStyle(color: secondary, fontSize: 15),
-                onChanged: (v) => setState(() => _query = v),
-              ),
-              const SizedBox(height: 12),
-
-              // Single Device vs LAN Multi-Device Filter
-              GlassSegmentedControl(
-                segments: [
-                  for (final f in _PlayModeFilter.values)
-                    GlassSegment(label: f.label),
-                ],
-                selectedIndex: _modeFilter.index,
-                onSegmentSelected: (idx) {
-                  HapticsService.tap();
-                  setState(() => _modeFilter = _PlayModeFilter.values[idx]);
-                },
-              ),
-              const SizedBox(height: 12),
-
-              // Category Pills
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                physics: const BouncingScrollPhysics(),
-                child: Row(
-                  children: [
-                    _CategoryPill(
-                      label: 'All (${modeGames.length})',
-                      selected: _selectedCategory == null,
-                      accent: LokalTheme.blue,
-                      chipBg: chipBg,
-                      primary: primary,
-                      onTap: () => setState(() => _selectedCategory = null),
-                    ),
-                    const SizedBox(width: 8),
-                    for (final cat in GameCategory.values)
-                      if (!widget.prefs.familySafe ||
-                          cat != GameCategory.couples) ...[
-                        _CategoryPill(
-                        label: cat.shortTitle,
-                        icon: cat.icon,
-                        selected: _selectedCategory == cat,
-                        accent: cat.accent,
-                        chipBg: chipBg,
-                        primary: primary,
-                        onTap: () => setState(() {
-                          _selectedCategory =
-                              _selectedCategory == cat ? null : cat;
-                        }),
-                      ),
-                      const SizedBox(width: 8),
-                    ],
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Text(
-                    '${_selectedCategory?.title.toUpperCase() ?? "ALL GAMES"} (${games.length})',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.7,
-                      color: secondary,
-                    ),
-                  ),
-                  const Spacer(),
-                  if (widget.prefs.familySafe)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: LokalTheme.green.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(99),
-                      ),
-                      child: const Text(
-                        'Family Safe On',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: LokalTheme.green,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 10),
-
-              if (games.isEmpty)
-                Container(
-                  padding: const EdgeInsets.all(28),
-                  decoration: BoxDecoration(
-                    color: card,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: border),
-                  ),
-                  child: Column(
-                    children: [
-                      Icon(CupertinoIcons.search, size: 32, color: secondary),
-                      const SizedBox(height: 10),
-                      Text(
-                        'No matching games',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: primary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-            ]),
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1180),
+        child: CustomScrollView(
+          physics: const BouncingScrollPhysics(
+            parent: AlwaysScrollableScrollPhysics(),
           ),
-        ),
-        if (games.isNotEmpty)
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
-            sliver: SliverGrid(
-              key: ValueKey(
-                '${_modeFilter.name}_${_selectedCategory?.name ?? "all"}_$_query',
-              ),
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: MediaQuery.sizeOf(context).width >= 900
-                    ? 4
-                    : (MediaQuery.sizeOf(context).width >= 600 ? 3 : 2),
-                mainAxisSpacing: 12,
-                crossAxisSpacing: 12,
-                childAspectRatio:
-                    MediaQuery.sizeOf(context).width >= 600 ? 1.22 : 1.16,
-              ),
-              delegate: SliverChildBuilderDelegate(
-                (ctx, idx) {
-                  final g = games[idx];
-                  return GestureDetector(
-                    onTap: () => _openGame(g),
-                    child: Container(
-                      padding: const EdgeInsets.all(14),
+          slivers: [
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(16, topPad, 16, 8),
+              sliver: SliverList(
+                delegate: SliverChildListDelegate([
+                  // Search Bar
+                  CupertinoSearchTextField(
+                    placeholder: 'Search 32 party games…',
+                    backgroundColor: card,
+                    borderRadius: BorderRadius.circular(14),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 11),
+                    style: TextStyle(color: primary, fontSize: 15),
+                    placeholderStyle: TextStyle(color: secondary, fontSize: 15),
+                    onChanged: (v) => setState(() => _query = v),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Single Device vs LAN Multi-Device Filter
+                  GlassSegmentedControl(
+                    segments: [
+                      for (final f in _PlayModeFilter.values)
+                        GlassSegment(label: f.label),
+                    ],
+                    selectedIndex: _modeFilter.index,
+                    onSegmentSelected: (idx) {
+                      HapticsService.tap();
+                      setState(() => _modeFilter = _PlayModeFilter.values[idx]);
+                    },
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Category Pills
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
+                    child: Row(
+                      children: [
+                        _CategoryPill(
+                          label: 'All (${modeGames.length})',
+                          selected: _selectedCategory == null,
+                          accent: LokalTheme.blue,
+                          chipBg: chipBg,
+                          primary: primary,
+                          onTap: () => setState(() => _selectedCategory = null),
+                        ),
+                        const SizedBox(width: 8),
+                        for (final cat in GameCategory.values)
+                          if (!widget.prefs.familySafe ||
+                              cat != GameCategory.couples) ...[
+                            _CategoryPill(
+                              label: cat.shortTitle,
+                              icon: cat.icon,
+                              selected: _selectedCategory == cat,
+                              accent: cat.accent,
+                              chipBg: chipBg,
+                              primary: primary,
+                              onTap: () => setState(() {
+                                _selectedCategory =
+                                    _selectedCategory == cat ? null : cat;
+                              }),
+                            ),
+                            const SizedBox(width: 8),
+                          ],
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Text(
+                        '${_selectedCategory?.title.toUpperCase() ?? "ALL GAMES"} (${games.length})',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.7,
+                          color: secondary,
+                        ),
+                      ),
+                      const Spacer(),
+                      if (widget.prefs.familySafe)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: LokalTheme.green.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                          child: const Text(
+                            'Family Safe On',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: LokalTheme.green,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+
+                  if (games.isEmpty)
+                    Container(
+                      padding: const EdgeInsets.all(28),
                       decoration: BoxDecoration(
                         color: card,
-                        borderRadius: BorderRadius.circular(22),
-                        border: Border.all(color: border, width: 0.8),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: border),
                       ),
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              GameIconBadge(game: g, size: 42),
-                              const Spacer(),
-                              ModeIcons(mode: g.mode, size: 13),
-                            ],
-                          ),
-                          const Spacer(),
+                          Icon(CupertinoIcons.search,
+                              size: 32, color: secondary),
+                          const SizedBox(height: 10),
                           Text(
-                            g.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                            'No matching games',
                             style: TextStyle(
                               fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: -0.3,
-                              color: primary,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            g.tagline,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              height: 1.25,
-                              color: secondary,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '${g.minPlayers == g.maxPlayers ? "${g.minPlayers}p" : "${g.minPlayers}–${g.maxPlayers}p"} · ${g.durationMins}m',
-                            style: TextStyle(
-                              fontSize: 11.5,
                               fontWeight: FontWeight.w600,
-                              color: g.accent,
+                              color: primary,
                             ),
                           ),
                         ],
                       ),
                     ),
-                  );
-                },
-                childCount: games.length,
+                ]),
               ),
             ),
-          ),
-      ],
+            if (games.isNotEmpty)
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 120),
+                sliver: SliverGrid(
+                  key: ValueKey(
+                    '${_modeFilter.name}_${_selectedCategory?.name ?? "all"}_$_query',
+                  ),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: MediaQuery.sizeOf(context).width >= 900
+                        ? 4
+                        : (MediaQuery.sizeOf(context).width >= 600 ? 3 : 2),
+                    mainAxisSpacing: 12,
+                    crossAxisSpacing: 12,
+                    childAspectRatio:
+                        MediaQuery.sizeOf(context).width >= 600 ? 1.22 : 1.16,
+                  ),
+                  delegate: SliverChildBuilderDelegate(
+                    (ctx, idx) {
+                      final g = games[idx];
+                      return GestureDetector(
+                        onTap: () => _openGame(g),
+                        child: Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: card,
+                            borderRadius: BorderRadius.circular(22),
+                            border: Border.all(color: border, width: 0.8),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  GameIconBadge(game: g, size: 42),
+                                  const Spacer(),
+                                  ModeIcons(mode: g.mode, size: 13),
+                                ],
+                              ),
+                              const Spacer(),
+                              Text(
+                                g.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.3,
+                                  color: primary,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                g.tagline,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  height: 1.25,
+                                  color: secondary,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                '${g.minPlayers == g.maxPlayers ? "${g.minPlayers}p" : "${g.minPlayers}–${g.maxPlayers}p"} · ${g.durationMins}m',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: g.accent,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                    childCount: games.length,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

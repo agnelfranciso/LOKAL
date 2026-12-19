@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
@@ -26,15 +25,14 @@ class LetterburgGameScreen extends StatefulWidget {
   State<LetterburgGameScreen> createState() => _LetterburgGameScreenState();
 }
 
+bool hasLetterburgWon(int score) => score >= 5;
+
 class _LetterburgGameScreenState extends State<LetterburgGameScreen> {
   final _rng = Random();
   late List<Player> _players;
   String _letter = 'A';
   String _category = '';
   int _round = 1;
-  final int _maxRounds = 10;
-  int _seconds = 15;
-  Timer? _timer;
   bool _finished = false;
 
   @override
@@ -44,36 +42,18 @@ class _LetterburgGameScreenState extends State<LetterburgGameScreen> {
     _nextCard();
   }
 
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
   void _nextCard() {
-    _timer?.cancel();
-    _letter =
-        PartyData.letterburgLetters[_rng.nextInt(PartyData.letterburgLetters.length)];
-    _category =
-        PartyData.hotBombCategories[_rng.nextInt(PartyData.hotBombCategories.length)];
-    _seconds = 15;
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) return;
-      if (_seconds > 0) {
-        setState(() => _seconds--);
-      } else {
-        _timer?.cancel();
-        if (widget.prefs.hapticsEnabled) HapticFeedback.heavyImpact();
-      }
-    });
+    _letter = PartyData
+        .letterburgLetters[_rng.nextInt(PartyData.letterburgLetters.length)];
+    _category = PartyData
+        .hotBombCategories[_rng.nextInt(PartyData.hotBombCategories.length)];
     setState(() {});
   }
 
   void _award(Player p) {
     if (widget.prefs.hapticsEnabled) HapticFeedback.selectionClick();
     p.score += 1;
-    if (_round >= _maxRounds) {
-      _timer?.cancel();
+    if (hasLetterburgWon(p.score)) {
       setState(() => _finished = true);
     } else {
       _round++;
@@ -82,13 +62,8 @@ class _LetterburgGameScreenState extends State<LetterburgGameScreen> {
   }
 
   void _skip() {
-    if (_round >= _maxRounds) {
-      _timer?.cancel();
-      setState(() => _finished = true);
-    } else {
-      _round++;
-      _nextCard();
-    }
+    _round++;
+    _nextCard();
   }
 
   @override
@@ -105,12 +80,13 @@ class _LetterburgGameScreenState extends State<LetterburgGameScreen> {
           children: [
             GameTopBar(
               title: 'Letterburg',
-              subtitle: 'Round $_round of $_maxRounds',
+              subtitle: 'First to 5 points · Round $_round',
               accent: widget.game.accent,
               onClose: () => Navigator.of(context).pop(),
               actions: [
                 GlassIconButton(
-                  icon: Icon(CupertinoIcons.question_circle, size: 18, color: primary),
+                  icon: Icon(CupertinoIcons.question_circle,
+                      size: 18, color: primary),
                   onPressed: () => showGameRulesSheet(context, widget.game),
                 ),
               ],
@@ -119,7 +95,7 @@ class _LetterburgGameScreenState extends State<LetterburgGameScreen> {
               child: _finished
                   ? GameEndView(
                       title: 'Letterburg Complete!',
-                      subtitle: 'Fastest wordsmith takes the crown.',
+                      subtitle: 'First player to 5 points wins.',
                       accent: widget.game.accent,
                       players: _players,
                       canReplay: true,
@@ -147,21 +123,13 @@ class _LetterburgGameScreenState extends State<LetterburgGameScreen> {
                           ),
                           child: Column(
                             children: [
-                              Text(
-                                '${_seconds}s',
-                                style: TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w700,
-                                  color: _seconds <= 4 ? LokalTheme.red : secondary,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
                               Container(
                                 width: 84,
                                 height: 84,
                                 alignment: Alignment.center,
                                 decoration: BoxDecoration(
-                                  color: widget.game.accent.withValues(alpha: 0.16),
+                                  color: widget.game.accent
+                                      .withValues(alpha: 0.16),
                                   shape: BoxShape.circle,
                                 ),
                                 child: Text(
@@ -207,7 +175,8 @@ class _LetterburgGameScreenState extends State<LetterburgGameScreen> {
                                 leading: PlayerAvatar(player: p, size: 36),
                                 title: Text(p.name,
                                     style: TextStyle(
-                                        fontWeight: FontWeight.w600, color: primary)),
+                                        fontWeight: FontWeight.w600,
+                                        color: primary)),
                                 trailing: Text('${p.score} pts',
                                     style: TextStyle(
                                         fontWeight: FontWeight.w700,
@@ -224,7 +193,8 @@ class _LetterburgGameScreenState extends State<LetterburgGameScreen> {
                           child: CupertinoButton(
                             onPressed: _skip,
                             child: Text('Nobody Got It (Next Card)',
-                                style: TextStyle(color: secondary, fontSize: 14)),
+                                style:
+                                    TextStyle(color: secondary, fontSize: 14)),
                           ),
                         ),
                       ],

@@ -27,7 +27,8 @@ class WrongAnswersOnlyGameScreen extends StatefulWidget {
       _WrongAnswersOnlyGameScreenState();
 }
 
-class _WrongAnswersOnlyGameScreenState extends State<WrongAnswersOnlyGameScreen> {
+class _WrongAnswersOnlyGameScreenState
+    extends State<WrongAnswersOnlyGameScreen> {
   final _rng = Random();
   late List<Player> _players;
   int _idx = 0;
@@ -63,6 +64,7 @@ class _WrongAnswersOnlyGameScreenState extends State<WrongAnswersOnlyGameScreen>
       } else {
         _timer?.cancel();
         if (widget.prefs.hapticsEnabled) HapticFeedback.heavyImpact();
+        _advance(0);
       }
     });
     setState(() {});
@@ -99,7 +101,8 @@ class _WrongAnswersOnlyGameScreenState extends State<WrongAnswersOnlyGameScreen>
               onClose: () => Navigator.of(context).pop(),
               actions: [
                 GlassIconButton(
-                  icon: Icon(CupertinoIcons.question_circle, size: 18, color: primary),
+                  icon: Icon(CupertinoIcons.question_circle,
+                      size: 18, color: primary),
                   onPressed: () => showGameRulesSheet(context, widget.game),
                 ),
               ],
@@ -130,7 +133,10 @@ class _WrongAnswersOnlyGameScreenState extends State<WrongAnswersOnlyGameScreen>
                           PlayerAvatar(player: current, size: 54),
                           const SizedBox(height: 8),
                           Text('${current.name} — Answer WRONG!',
-                              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: primary)),
+                              style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w700,
+                                  color: primary)),
                           const Spacer(),
                           Container(
                             width: double.infinity,
@@ -141,7 +147,8 @@ class _WrongAnswersOnlyGameScreenState extends State<WrongAnswersOnlyGameScreen>
                               border: Border.all(
                                 color: _secondsLeft == 0
                                     ? LokalTheme.red
-                                    : widget.game.accent.withValues(alpha: 0.45),
+                                    : widget.game.accent
+                                        .withValues(alpha: 0.45),
                               ),
                             ),
                             child: Column(
@@ -151,7 +158,9 @@ class _WrongAnswersOnlyGameScreenState extends State<WrongAnswersOnlyGameScreen>
                                   style: TextStyle(
                                     fontSize: 40,
                                     fontWeight: FontWeight.w700,
-                                    color: _secondsLeft <= 2 ? LokalTheme.red : widget.game.accent,
+                                    color: _secondsLeft <= 2
+                                        ? LokalTheme.red
+                                        : widget.game.accent,
                                   ),
                                 ),
                                 const SizedBox(height: 14),
@@ -167,7 +176,8 @@ class _WrongAnswersOnlyGameScreenState extends State<WrongAnswersOnlyGameScreen>
                                 const SizedBox(height: 8),
                                 Text(
                                   'Say the truth or freeze = Fail!',
-                                  style: TextStyle(fontSize: 13, color: secondary),
+                                  style:
+                                      TextStyle(fontSize: 13, color: secondary),
                                 ),
                               ],
                             ),
@@ -177,25 +187,35 @@ class _WrongAnswersOnlyGameScreenState extends State<WrongAnswersOnlyGameScreen>
                             children: [
                               Expanded(
                                 child: GlassButton.custom(
-                                  onTap: () => _advance(0),
+                                  enabled: _secondsLeft > 0,
+                                  onTap: _secondsLeft > 0
+                                      ? () => _advance(0)
+                                      : () {},
                                   height: 52,
                                   shape: LokalTheme.btnShape,
                                   style: GlassButtonStyle.filled,
                                   tintColor: LokalTheme.red,
                                   child: const Text('Said Truth / Froze',
-                                      style: TextStyle(fontWeight: FontWeight.w600, color: LokalTheme.red)),
+                                      style: TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                          color: LokalTheme.red)),
                                 ),
                               ),
                               const SizedBox(width: 12),
                               Expanded(
                                 child: GlassButton.custom(
-                                  onTap: () => _advance(1),
+                                  enabled: _secondsLeft > 0,
+                                  onTap: _secondsLeft > 0
+                                      ? () => _advance(1)
+                                      : () {},
                                   height: 52,
                                   shape: LokalTheme.btnShape,
                                   style: GlassButtonStyle.prominent,
                                   tintColor: LokalTheme.green,
                                   child: const Text('Hilarious! (+1)',
-                                      style: TextStyle(fontWeight: FontWeight.w600, color: CupertinoColors.white)),
+                                      style: TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                          color: CupertinoColors.white)),
                                 ),
                               ),
                             ],

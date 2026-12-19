@@ -422,7 +422,7 @@ class _PromptDeckGameScreenState extends State<PromptDeckGameScreen> {
                               shape: LokalTheme.btnShape,
                               style: GlassButtonStyle.filled,
                               tintColor: LokalTheme.red,
-                              child: const Text('I Have (-1 ❤️)',
+                              child: const Text('I Have (-1 Life)',
                                   style: TextStyle(fontWeight: FontWeight.w600, color: LokalTheme.red)),
                             ),
                           ),
@@ -455,9 +455,23 @@ class _PromptDeckGameScreenState extends State<PromptDeckGameScreen> {
                                 : null,
                             leading: PlayerAvatar(player: p, size: 34),
                             title: Text(p.name, style: TextStyle(color: primary)),
-                            trailing: Text(
-                              '🖐️' * p.lives,
-                              style: const TextStyle(fontSize: 15),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                for (var l = 0; l < 5; l++)
+                                  Padding(
+                                    padding: const EdgeInsets.only(left: 3),
+                                    child: Icon(
+                                      l < p.lives
+                                          ? CupertinoIcons.circle_fill
+                                          : CupertinoIcons.circle,
+                                      size: 12,
+                                      color: l < p.lives
+                                          ? widget.game.accent
+                                          : secondary.withValues(alpha: 0.4),
+                                    ),
+                                  ),
+                              ],
                             ),
                           ),
                       ],

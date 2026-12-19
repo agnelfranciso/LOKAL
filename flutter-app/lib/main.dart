@@ -9,8 +9,10 @@ import 'screens/home_games_screen.dart';
 import 'screens/join_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/settings_screen.dart';
+import 'services/bug_report_service.dart';
 import 'services/haptics_service.dart';
 import 'services/lan_session.dart';
+import 'services/release_update_service.dart';
 import 'theme/lokal_theme.dart';
 
 Future<void> main() async {
@@ -64,14 +66,34 @@ Future<void> main() async {
                     borderRadius: BorderRadius.circular(14),
                     padding: const EdgeInsets.symmetric(
                         horizontal: 18, vertical: 10),
-                    onPressed: () {
-                      final body = Uri.encodeComponent(
-                        '### Error\n```\n${details.exceptionAsString()}\n```\n',
+                    onPressed: () async {
+                      final metadata = await BugReportMetadata.collect();
+                      final errorDetails = [
+                        details.exceptionAsString(),
+                        if (details.stack != null) details.stack.toString(),
+                      ].join('\n\n');
+                      final body = buildBugReportBody(
+                        metadata: metadata,
+                        appVariant: 'Full',
+                        playMode: 'Not available from the error screen',
+                        familySafe: 'Not available from the error screen',
+                        defaultLanVisibility:
+                            'Not available from the error screen',
+                        game: 'Not available from the error screen',
+                        whatHappened: details.exceptionAsString(),
+                        steps: 'The app displayed its error screen. '
+                            'The interaction that led to it was not captured.',
+                        errorDetails: errorDetails,
                       );
-                      final uri = Uri.parse(
-                        'https://github.com/agnelfranciso/LOKAL/issues/new?template=bug_report.md&body=$body',
+                      final uri = buildBugReportUri(
+                        title:
+                            '[Crash / Error] LOKAL Full ${metadata.appVersion}',
+                        body: body,
                       );
-                      launchUrl(uri, mode: LaunchMode.externalApplication);
+                      await launchUrl(
+                        uri,
+                        mode: LaunchMode.externalApplication,
+                      );
                     },
                     child: const Text(
                       'Report Bug in Browser',
@@ -199,6 +221,41 @@ class _MainShellState extends State<MainShell> {
   int _tabIndex = 0;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkForUpdates());
+  }
+
+  Future<void> _checkForUpdates() async {
+    final update = await ReleaseUpdateService.checkForUpdate();
+    if (!mounted || update == null) return;
+    await showCupertinoDialog<void>(
+      context: context,
+      builder: (dialogContext) => CupertinoAlertDialog(
+        title: const Text('LOKAL update available'),
+        content: Text('Version ${update.version} is ready to download.'),
+        actions: [
+          CupertinoDialogAction(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Later'),
+          ),
+          CupertinoDialogAction(
+            isDefaultAction: true,
+            onPressed: () async {
+              Navigator.of(dialogContext).pop();
+              await launchUrl(
+                update.url,
+                mode: LaunchMode.externalApplication,
+              );
+            },
+            child: const Text('View release'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     const titles = ['LOKAL', 'Join LAN', 'Settings'];
 
@@ -243,6 +300,7 @@ class _MainShellState extends State<MainShell> {
           SettingsScreen(
             prefs: widget.prefs,
             onUpdatePrefs: widget.onUpdatePrefs,
+            lanSession: widget.lanSession,
           ),
         ],
       ),

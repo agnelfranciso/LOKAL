@@ -74,14 +74,16 @@ class _FakeItGameScreenState extends State<FakeItGameScreen> {
   }
 
   void _onLan() {
-    if (mounted && !isHost) setState(() => _players = widget.lanSession!.players);
+    if (mounted && !isHost)
+      setState(() => _players = widget.lanSession!.players);
   }
 
   void _onReplay() {
     if (isHost) _newRound();
   }
 
-  void _onClientAction(String pid, String action, Map<String, dynamic> payload) {
+  void _onClientAction(
+      String pid, String action, Map<String, dynamic> payload) {
     if (action == 'submit_answer' && _phase == 'answer') {
       final ans = payload['answer']?.toString().trim() ?? '';
       if (ans.isEmpty) return;
@@ -103,7 +105,8 @@ class _FakeItGameScreenState extends State<FakeItGameScreen> {
   }
 
   void _newRound() {
-    _prompt = DeductionData.fakeItPrompts[_rng.nextInt(DeductionData.fakeItPrompts.length)];
+    _prompt = DeductionData
+        .fakeItPrompts[_rng.nextInt(DeductionData.fakeItPrompts.length)];
     _fakerId = _players[_rng.nextInt(_players.length)].id;
     _answers = {};
     _votes = {};
@@ -197,14 +200,16 @@ class _FakeItGameScreenState extends State<FakeItGameScreen> {
               },
               actions: [
                 GlassIconButton(
-                  icon: Icon(CupertinoIcons.question_circle, size: 18, color: primary),
+                  icon: Icon(CupertinoIcons.question_circle,
+                      size: 18, color: primary),
                   onPressed: () => showGameRulesSheet(context, widget.game),
                 ),
               ],
             ),
             Expanded(
               child: switch (phase) {
-                'answer' => _buildAnswer(primary, secondary, card, border, chip, pub),
+                'answer' =>
+                  _buildAnswer(primary, secondary, card, border, chip, pub),
                 'vote' => _buildVote(primary, secondary, card, border, pub),
                 _ => _buildResult(pub),
               },
@@ -230,13 +235,17 @@ class _FakeItGameScreenState extends State<FakeItGameScreen> {
         player: p,
         instruction: 'Tap to see your question & type your answer',
         accent: widget.game.accent,
-        nextButtonLabel:
-            _passIdx + 1 < _players.length ? 'Save & Pass' : 'Reveal All Answers',
+        nextButtonLabel: _passIdx + 1 < _players.length
+            ? 'Save & Pass'
+            : 'Reveal All Answers',
         revealedContent: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(q,
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: primary)),
+                style: TextStyle(
+                    fontSize: 18, fontWeight: FontWeight.w700, color: primary)),
             const SizedBox(height: 14),
             CupertinoTextField(
               controller: _ansCtrl,
@@ -251,7 +260,9 @@ class _FakeItGameScreenState extends State<FakeItGameScreen> {
           ],
         ),
         onDone: () {
-          final ans = _ansCtrl.text.trim().isEmpty ? '(No answer)' : _ansCtrl.text.trim();
+          final ans = _ansCtrl.text.trim().isEmpty
+              ? '(No answer)'
+              : _ansCtrl.text.trim();
           _answers[p.id] = ans;
           _ansCtrl.clear();
           if (_passIdx + 1 < _players.length) {
@@ -265,7 +276,9 @@ class _FakeItGameScreenState extends State<FakeItGameScreen> {
 
     final myQ = widget.lanSession!.privateState['question']?.toString() ?? '';
     final submitted = _answers.containsKey(widget.prefs.deviceId);
-    final subCount = pub != null ? ((pub['submittedCount'] as num?)?.toInt() ?? 0) : _answers.length;
+    final subCount = pub != null
+        ? ((pub['submittedCount'] as num?)?.toInt() ?? 0)
+        : _answers.length;
 
     return Padding(
       padding: const EdgeInsets.all(20),
@@ -277,16 +290,23 @@ class _FakeItGameScreenState extends State<FakeItGameScreen> {
             decoration: BoxDecoration(
               color: card,
               borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: widget.game.accent.withValues(alpha: 0.4)),
+              border:
+                  Border.all(color: widget.game.accent.withValues(alpha: 0.4)),
             ),
             child: Column(
               children: [
                 Text('YOUR QUESTION',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: widget.game.accent)),
+                    style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: widget.game.accent)),
                 const SizedBox(height: 8),
                 Text(myQ,
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: primary)),
+                    style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        color: primary)),
               ],
             ),
           ),
@@ -297,7 +317,8 @@ class _FakeItGameScreenState extends State<FakeItGameScreen> {
               placeholder: 'Type your short answer…',
               style: TextStyle(color: primary, fontSize: 16),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-              decoration: BoxDecoration(color: chip, borderRadius: BorderRadius.circular(14)),
+              decoration: BoxDecoration(
+                  color: chip, borderRadius: BorderRadius.circular(14)),
             ),
             const SizedBox(height: 14),
             GlassButton.custom(
@@ -305,10 +326,12 @@ class _FakeItGameScreenState extends State<FakeItGameScreen> {
                 final text = _ansCtrl.text.trim();
                 if (text.isEmpty) return;
                 if (isHost) {
-                  _onClientAction(widget.prefs.deviceId, 'submit_answer', {'answer': text});
+                  _onClientAction(
+                      widget.prefs.deviceId, 'submit_answer', {'answer': text});
                   setState(() {});
                 } else {
-                  widget.lanSession!.sendAction('submit_answer', {'answer': text});
+                  widget.lanSession!
+                      .sendAction('submit_answer', {'answer': text});
                   setState(() => _answers[widget.prefs.deviceId] = text);
                 }
               },
@@ -318,10 +341,13 @@ class _FakeItGameScreenState extends State<FakeItGameScreen> {
               style: GlassButtonStyle.prominent,
               tintColor: widget.game.accent,
               child: const Text('Submit Answer',
-                  style: TextStyle(fontWeight: FontWeight.w600, color: CupertinoColors.white)),
+                  style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: CupertinoColors.white)),
             ),
           ] else
-            Text('Answer submitted! Waiting for others ($subCount/${_players.length})…',
+            Text(
+                'Answer submitted! Waiting for others ($subCount/${_players.length})…',
                 style: TextStyle(fontSize: 14, color: secondary)),
         ],
       ),
@@ -335,7 +361,9 @@ class _FakeItGameScreenState extends State<FakeItGameScreen> {
     Color border,
     Map<String, dynamic>? pub,
   ) {
-    final realQ = pub != null ? pub['realQuestion']?.toString() ?? '' : _prompt.realQuestion;
+    final realQ = pub != null
+        ? pub['realQuestion']?.toString() ?? ''
+        : _prompt.realQuestion;
     final answers = pub != null
         ? ((pub['answers'] as Map?)?.cast<String, dynamic>() ?? {})
         : _answers;
@@ -348,22 +376,30 @@ class _FakeItGameScreenState extends State<FakeItGameScreen> {
           decoration: BoxDecoration(
             color: card,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: widget.game.accent.withValues(alpha: 0.4)),
+            border:
+                Border.all(color: widget.game.accent.withValues(alpha: 0.4)),
           ),
           child: Column(
             children: [
               Text('THE REAL QUESTION WAS:',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: widget.game.accent)),
+                  style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: widget.game.accent)),
               const SizedBox(height: 6),
               Text(realQ,
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: primary)),
+                  style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: primary)),
             ],
           ),
         ),
         const SizedBox(height: 16),
         Text('Tap who had to FAKE IT:',
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: secondary)),
+            style: TextStyle(
+                fontSize: 14, fontWeight: FontWeight.w600, color: secondary)),
         const SizedBox(height: 10),
         GlassGroupedSection(
           surfaceStyle: GlassSurfaceStyle.solid,
@@ -374,7 +410,8 @@ class _FakeItGameScreenState extends State<FakeItGameScreen> {
                 onTap: () {
                   if (isLan) {
                     if (isHost) {
-                      _onClientAction(widget.prefs.deviceId, 'vote', {'targetId': p.id});
+                      _onClientAction(
+                          widget.prefs.deviceId, 'vote', {'targetId': p.id});
                     } else {
                       widget.lanSession!.sendAction('vote', {'targetId': p.id});
                     }
@@ -385,9 +422,14 @@ class _FakeItGameScreenState extends State<FakeItGameScreen> {
                 },
                 leading: PlayerAvatar(player: p, size: 36),
                 title: Text('"${answers[p.id] ?? "—"}"',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: primary)),
-                subtitle: Text(p.name, style: TextStyle(fontSize: 12.5, color: secondary)),
-                trailing: Icon(CupertinoIcons.chevron_right, size: 15, color: secondary),
+                    style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: primary)),
+                subtitle: Text(p.name,
+                    style: TextStyle(fontSize: 12.5, color: secondary)),
+                trailing: Icon(CupertinoIcons.chevron_right,
+                    size: 15, color: secondary),
               ),
           ],
         ),
@@ -397,9 +439,13 @@ class _FakeItGameScreenState extends State<FakeItGameScreen> {
 
   Widget _buildResult(Map<String, dynamic>? pub) {
     final fakerId = pub != null ? pub['fakerId']?.toString() ?? '' : _fakerId;
-    final faker = _players.firstWhere((p) => p.id == fakerId, orElse: () => _players.first);
-    final fakeQ = pub != null ? pub['fakeQuestion']?.toString() ?? '' : _prompt.fakeQuestion;
-    final win = pub != null ? pub['winner']?.toString() ?? 'Round Over' : _winner;
+    final faker = _players.firstWhere((p) => p.id == fakerId,
+        orElse: () => _players.first);
+    final fakeQ = pub != null
+        ? pub['fakeQuestion']?.toString() ?? ''
+        : _prompt.fakeQuestion;
+    final win =
+        pub != null ? pub['winner']?.toString() ?? 'Round Over' : _winner;
 
     return GameEndView(
       title: win,

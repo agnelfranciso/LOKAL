@@ -2,10 +2,13 @@ import 'package:flutter/cupertino.dart';
 import '../theme/lokal_theme.dart';
 
 enum GameCategory {
-  deduction('Social Deduction', 'Deduction', CupertinoIcons.eye_fill, LokalTheme.pink),
+  deduction('Social Deduction', 'Deduction', CupertinoIcons.eye_fill,
+      LokalTheme.pink),
   party('Party & Group', 'Party', CupertinoIcons.flame_fill, LokalTheme.orange),
-  classics('Game Night Classics', 'Classics', CupertinoIcons.game_controller_solid, LokalTheme.blue),
-  couples('Date Night & Talk', 'Date Night', CupertinoIcons.heart_fill, LokalTheme.purple);
+  classics('Game Night Classics', 'Classics',
+      CupertinoIcons.game_controller_solid, LokalTheme.blue),
+  couples('Date Night & Talk', 'Date Night', CupertinoIcons.heart_fill,
+      LokalTheme.purple);
 
   final String title;
   final String shortTitle;
@@ -57,8 +60,9 @@ class GameInfo {
     this.isAdultOption = false,
   });
 
-  String get playerRange =>
-      minPlayers == maxPlayers ? '$minPlayers players' : '$minPlayers–$maxPlayers players';
+  String get playerRange => minPlayers == maxPlayers
+      ? '$minPlayers players'
+      : '$minPlayers–$maxPlayers players';
 }
 
 class GameCatalog {
@@ -123,7 +127,7 @@ class GameCatalog {
     GameInfo(
       id: 'murder',
       title: 'Murder',
-      tagline: 'Wink-murder whodunit with a hidden Detective.',
+      tagline: 'Wink-murder whodunit with paired accusations.',
       category: GameCategory.deduction,
       mode: PlayModeSupport.both,
       minPlayers: 4,
@@ -132,9 +136,10 @@ class GameCatalog {
       icon: CupertinoIcons.exclamationmark_triangle_fill,
       accent: Color(0xFFFF453A),
       rules: [
-        'Secret roles are dealt: one Murderer, one Detective, and the rest Citizens.',
-        'Make eye contact around the circle. If the Murderer winks at you, wait a second and tap "Eliminated".',
-        'The Detective tries to catch the Murderer with up to 2 accusations before too many citizens fall.',
+        'Secret roles are dealt: one Murderer and the rest Civilians.',
+        'The Murderer kills with a wink. Victims wait 2 seconds, then cross their arms.',
+        'Two Civilians raise their arms and point to the same suspect together. Wrong pair? Both are out.',
+        'The game ends when all Murderers or all Civilians are out.',
       ],
     ),
     GameInfo(
@@ -180,15 +185,16 @@ class GameCatalog {
       category: GameCategory.party,
       mode: PlayModeSupport.passAndPlay,
       minPlayers: 2,
-      maxPlayers: 14,
+      maxPlayers: 12,
       durationMins: 5,
       icon: CupertinoIcons.flame_fill,
       accent: Color(0xFFFF453A),
       featured: true,
       rules: [
         'A category appears and the secret fuse begins burning with ticking haptics.',
+        'The hidden fuse lasts 5–30 seconds; two short fuses never occur back to back.',
         'Say a valid item that hasn’t been said yet, tap PASS, and hand the phone to the next player.',
-        'Whoever holds the phone when the bomb explodes loses a life!',
+        'Lose a life when the bomb explodes. When someone loses all 3, the player with most lives wins.',
       ],
     ),
     GameInfo(
@@ -213,7 +219,7 @@ class GameCatalog {
       title: 'Truth or Dare',
       tagline: 'Classic prompts across Family, Friends & Spicy decks.',
       category: GameCategory.party,
-      mode: PlayModeSupport.both,
+      mode: PlayModeSupport.passAndPlay,
       minPlayers: 2,
       maxPlayers: 16,
       durationMins: 10,
@@ -223,7 +229,7 @@ class GameCatalog {
       rules: [
         'Pick whose turn it is and choose Truth or Dare.',
         'Complete the card for +1 point, or skip it and take a penalty.',
-        'In LAN mode, every connected phone sees the active turn and revealed card live.',
+        'Pass the phone to the next player when the turn ends.',
       ],
     ),
     GameInfo(
@@ -286,14 +292,14 @@ class GameCatalog {
       category: GameCategory.party,
       mode: PlayModeSupport.passAndPlay,
       minPlayers: 2,
-      maxPlayers: 12,
+      maxPlayers: 10,
       durationMins: 7,
       icon: CupertinoIcons.textformat_abc,
       accent: Color(0xFF40C8E0),
       rules: [
         'A random letter and category appear on screen.',
-        'Shout a matching word starting with that letter before the timer runs out!',
-        'Tap the player who nailed it first to award a point and spin the next letter.',
+        'Shout a matching word starting with that letter; there is no round timer.',
+        'Tap the player who nailed it first to award a point. First to 5 points wins.',
       ],
     ),
     GameInfo(
@@ -309,9 +315,9 @@ class GameCatalog {
       accent: Color(0xFF30D158),
       featured: true,
       rules: [
-        r'A theme drops (e.g. "Zombie Survival Kit") with 12 priced items from $1 to $10.',
-        r'Each player gets exactly $20 to curate their dream selection without going over.',
-        'Compare everyone’s baskets and vote on who built the ultimate squad/kit!',
+        r'Choose a theme; ten items are auctioned one at a time.',
+        r'Each player starts with $20. Bid aloud, then record who bought each item and for how much.',
+        'Compare the completed teams and vote for the strongest build.',
       ],
     ),
     GameInfo(
@@ -319,7 +325,7 @@ class GameCatalog {
       title: 'Share or Shot',
       tagline: 'Spill the story or take the forfeit (Family Safe supported).',
       category: GameCategory.party,
-      mode: PlayModeSupport.both,
+      mode: PlayModeSupport.passAndPlay,
       minPlayers: 2,
       maxPlayers: 16,
       durationMins: 10,
@@ -398,9 +404,9 @@ class GameCatalog {
       icon: CupertinoIcons.person_fill,
       accent: Color(0xFFBF5AF2),
       rules: [
-        'Peek at your secret prompt without showing the room.',
-        'Act it out silently — zero words, sounds, or spelling!',
-        'Tap Got It (+1) when your team nails it, or Skip for a new word.',
+        'One player acts while the group guesses; no talking, sounds, or spelling.',
+        'Each actor gets 60 seconds to score as many words as possible.',
+        'Tap Got It for a point or Skip for another word; then pass the phone to the next player.',
       ],
     ),
     GameInfo(
@@ -467,7 +473,7 @@ class GameCatalog {
       accent: Color(0xFFFFD60A),
       featured: true,
       rules: [
-        'LAN Multiplayer: everyone joins the room on their own phone using the 4-character code.',
+        'LAN Multiplayer: everyone joins on their own phone using the room code shown in the lobby.',
         'Every player secretly writes their funniest punchline to the round prompt.',
         'All answers appear anonymously — vote for your favorite laugh to crown the Comedy God!',
       ],
@@ -475,18 +481,18 @@ class GameCatalog {
     GameInfo(
       id: 'fast_money',
       title: 'Fast Money',
-      tagline: '5 survey questions in 40 seconds. Think like the crowd!',
+      tagline: 'Two contestants. Five survey questions. 200 points to win.',
       category: GameCategory.classics,
-      mode: PlayModeSupport.both,
+      mode: PlayModeSupport.passAndPlay,
       minPlayers: 2,
-      maxPlayers: 10,
+      maxPlayers: 2,
       durationMins: 6,
       icon: CupertinoIcons.timer_fill,
       accent: Color(0xFF30D158),
       rules: [
-        'You have 40 seconds to answer 5 rapid-fire survey prompts.',
-        'Goal: say what MOST people would say, not obscure trivia.',
-        'Score points matching the survey-weighted top answers and beat the high score!',
+        'Contestant 1 answers five survey questions in 20 seconds.',
+        'Contestant 2 answers the same questions in 25 seconds without repeating an answer.',
+        'Each answer scores its survey points. Combine both scores and reach 200 to win!',
       ],
     ),
     GameInfo(
@@ -518,7 +524,7 @@ class GameCatalog {
       icon: CupertinoIcons.book_fill,
       accent: Color(0xFFBF5AF2),
       rules: [
-        'LAN Multiplayer: everyone joins on their own phone via the 4-character room code.',
+        'LAN Multiplayer: everyone joins on their own phone using the room code shown in the lobby.',
         'Each round, a spotlight storyteller secretly receives a REAL story prompt or a LIE assignment.',
         'Tell the story aloud, handle rapid cross-examination, then everyone votes TRUTH or LIE!',
       ],

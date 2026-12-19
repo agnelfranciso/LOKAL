@@ -296,7 +296,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               CupertinoIcons.wifi,
               LokalTheme.green,
               'Offline LAN Rooms',
-              'Host a Public room or Private 4-char code right inside any multiplayer game — no internet needed.',
+              'Host a public room or share a private room key from any multiplayer game — no internet needed.',
             ),
           ],
         ),

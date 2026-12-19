@@ -10,6 +10,17 @@ import '../../models/player.dart';
 import '../../theme/lokal_theme.dart';
 import '../../widgets/lokal_widgets.dart';
 
+int nextHotBombFuseSeconds(
+  Random random, {
+  required bool previousFuseWasShort,
+}) {
+  final seconds = 5 + random.nextInt(26);
+  if (previousFuseWasShort && seconds <= 10) {
+    return 11 + random.nextInt(20);
+  }
+  return seconds;
+}
+
 class HotBombGameScreen extends StatefulWidget {
   final GameInfo game;
   final List<Player> players;
@@ -36,6 +47,7 @@ class _HotBombGameScreenState extends State<HotBombGameScreen> {
   bool _gameOver = false;
   int _msLeft = 0;
   int _totalMs = 1;
+  int _previousFuseSeconds = 0;
   Timer? _tickTimer;
 
   bool get isDuel => widget.game.id == 'hot_bomb_duel';
@@ -55,9 +67,23 @@ class _HotBombGameScreenState extends State<HotBombGameScreen> {
 
   void _startRound() {
     _tickTimer?.cancel();
-    _category =
-        PartyData.hotBombCategories[_rng.nextInt(PartyData.hotBombCategories.length)];
-    _totalMs = (12 + _rng.nextInt(26)) * 1000;
+    if (_players[_activeIdx].lives <= 0) {
+      for (var offset = 1; offset <= _players.length; offset++) {
+        final next = (_activeIdx + offset) % _players.length;
+        if (_players[next].lives > 0) {
+          _activeIdx = next;
+          break;
+        }
+      }
+    }
+    _category = PartyData
+        .hotBombCategories[_rng.nextInt(PartyData.hotBombCategories.length)];
+    _previousFuseSeconds = nextHotBombFuseSeconds(
+      _rng,
+      previousFuseWasShort:
+          _previousFuseSeconds <= 10 && _previousFuseSeconds > 0,
+    );
+    _totalMs = _previousFuseSeconds * 1000;
     _msLeft = _totalMs;
     _running = true;
     _exploded = false;
@@ -90,13 +116,11 @@ class _HotBombGameScreenState extends State<HotBombGameScreen> {
     final loser = _players[_activeIdx];
     loser.lives = (loser.lives - 1).clamp(0, 99);
     if (loser.lives == 0) {
-      for (final p in _players) {
-        if (p.id != loser.id && p.lives > 0) p.score += 1;
-      }
-    }
-    final aliveCount = _players.where((p) => p.lives > 0).length;
-    if (aliveCount <= 1) {
       _gameOver = true;
+      final mostLives = _players.map((p) => p.lives).reduce(max);
+      for (final p in _players) {
+        if (p.lives == mostLives) p.score += 1;
+      }
     }
     setState(() {});
   }
@@ -120,6 +144,7 @@ class _HotBombGameScreenState extends State<HotBombGameScreen> {
       p.lives = 3;
     }
     _activeIdx = 0;
+    _previousFuseSeconds = 0;
     _gameOver = false;
     _startRound();
   }
@@ -130,6 +155,8 @@ class _HotBombGameScreenState extends State<HotBombGameScreen> {
     final secondary = LokalTheme.secondaryText(context);
     final card = LokalTheme.card(context);
     final border = LokalTheme.border(context);
+    final mostLives = _players.map((p) => p.lives).reduce(max);
+    final winners = _players.where((p) => p.lives == mostLives).toList();
 
     return CupertinoPageScaffold(
       backgroundColor: LokalTheme.bg(context),
@@ -138,12 +165,14 @@ class _HotBombGameScreenState extends State<HotBombGameScreen> {
           children: [
             GameTopBar(
               title: widget.game.title,
-              subtitle: isDuel ? 'Face-to-Face Split Screen' : 'Pass before it blows',
+              subtitle:
+                  isDuel ? 'Face-to-Face Split Screen' : 'Pass before it blows',
               accent: widget.game.accent,
               onClose: () => Navigator.of(context).pop(),
               actions: [
                 GlassIconButton(
-                  icon: Icon(CupertinoIcons.question_circle, size: 18, color: primary),
+                  icon: Icon(CupertinoIcons.question_circle,
+                      size: 18, color: primary),
                   onPressed: () => showGameRulesSheet(context, widget.game),
                 ),
               ],
@@ -151,9 +180,11 @@ class _HotBombGameScreenState extends State<HotBombGameScreen> {
             Expanded(
               child: _gameOver
                   ? GameEndView(
-                      title:
-                          '${_players.firstWhere((p) => p.lives > 0, orElse: () => _players.first).name} Wins!',
-                      subtitle: 'Last player standing with lives left.',
+                      title: winners.length == 1
+                          ? '${winners.first.name} Wins!'
+                          : 'It’s a Tie!',
+                      subtitle:
+                          'Most lives left: $mostLives (${winners.map((p) => p.name).join(', ')}).',
                       accent: widget.game.accent,
                       players: _players,
                       canReplay: true,
@@ -170,7 +201,8 @@ class _HotBombGameScreenState extends State<HotBombGameScreen> {
     );
   }
 
-  Widget _buildStandard(Color primary, Color secondary, Color card, Color border) {
+  Widget _buildStandard(
+      Color primary, Color secondary, Color card, Color border) {
     final current = _players[_activeIdx];
     return Padding(
       padding: const EdgeInsets.all(20),
@@ -184,7 +216,8 @@ class _HotBombGameScreenState extends State<HotBombGameScreen> {
                 for (var i = 0; i < _players.length; i++)
                   Container(
                     margin: const EdgeInsets.only(right: 8),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
                       color: i == _activeIdx
                           ? widget.game.accent.withValues(alpha: 0.2)
@@ -194,13 +227,21 @@ class _HotBombGameScreenState extends State<HotBombGameScreen> {
                         color: i == _activeIdx ? widget.game.accent : border,
                       ),
                     ),
-                    child: Text(
-                      '${_players[i].name} · ${"❤️" * _players[i].lives}',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: _players[i].lives > 0 ? primary : secondary,
-                      ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '${_players[i].name} · ',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: _players[i].lives > 0 ? primary : secondary,
+                          ),
+                        ),
+                        for (var l = 0; l < _players[i].lives; l++)
+                          const Icon(CupertinoIcons.heart_fill,
+                              size: 13, color: LokalTheme.red),
+                      ],
                     ),
                   ),
               ],
@@ -215,14 +256,18 @@ class _HotBombGameScreenState extends State<HotBombGameScreen> {
               color: _exploded ? LokalTheme.red.withValues(alpha: 0.18) : card,
               borderRadius: BorderRadius.circular(28),
               border: Border.all(
-                color: _exploded ? LokalTheme.red : widget.game.accent.withValues(alpha: 0.5),
+                color: _exploded
+                    ? LokalTheme.red
+                    : widget.game.accent.withValues(alpha: 0.5),
                 width: 1.5,
               ),
             ),
             child: Column(
               children: [
                 Icon(
-                  _exploded ? CupertinoIcons.burst_fill : CupertinoIcons.flame_fill,
+                  _exploded
+                      ? CupertinoIcons.burst_fill
+                      : CupertinoIcons.flame_fill,
                   size: 64,
                   color: _exploded ? LokalTheme.red : widget.game.accent,
                 ),
@@ -299,18 +344,31 @@ class _HotBombGameScreenState extends State<HotBombGameScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(
-                '${p.name} · ${"❤️" * p.lives}',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: primary,
-                ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    '${p.name} · ',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: primary,
+                    ),
+                  ),
+                  for (var l = 0; l < p.lives; l++)
+                    const Padding(
+                      padding: EdgeInsets.only(right: 2),
+                      child: Icon(CupertinoIcons.heart_fill,
+                          size: 15, color: LokalTheme.red),
+                    ),
+                ],
               ),
               const SizedBox(height: 10),
               Text(
                 _exploded
-                    ? (isMine ? 'BOOM! Tap for Next Round' : 'SAFE! Tap to Continue')
+                    ? (isMine
+                        ? 'BOOM! Tap for Next Round'
+                        : 'SAFE! Tap to Continue')
                     : (isMine ? _category : 'Opponent’s Turn…'),
                 textAlign: TextAlign.center,
                 style: TextStyle(

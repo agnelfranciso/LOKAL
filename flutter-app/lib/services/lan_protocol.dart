@@ -23,7 +23,7 @@ class LanNetworkHelper {
   static final _wifiNameRegex =
       RegExp(r'^(wlan|wi-fi|wifi|en\d|eth)', caseSensitive: false);
 
-  static bool _isPrivateIpv4(String ip) {
+  static bool isPrivateIpv4(String ip) {
     if (ip.startsWith('192.168.') || ip.startsWith('10.')) return true;
     if (ip.startsWith('172.')) {
       final parts = ip.split('.');
@@ -61,7 +61,7 @@ class LanNetworkHelper {
         for (final addr in iface.addresses) {
           final ip = addr.address;
           if (addr.isLoopback || ip.startsWith('169.254.')) continue;
-          if (!_isPrivateIpv4(ip)) continue;
+          if (!isPrivateIpv4(ip)) continue;
 
           var score = 1;
           if (_wifiNameRegex.hasMatch(name)) score += 10;
@@ -112,19 +112,25 @@ class LanNetworkHelper {
 class LanProtocol {
   static const int discoveryPort = 45678;
   static const int defaultWsPort = 45679;
-  static const String magic = 'LOKAL_V1';
+  static const String magic = 'LOKAL_V2';
 
   // Excludes ambiguous chars: 0/O, 1/I/L
   static const _alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
-  static String generateRoomCode() {
+  static String generateRoomCode({bool isPublic = true}) {
     final rng = Random.secure();
-    return List.generate(4, (_) => _alphabet[rng.nextInt(_alphabet.length)]).join();
+    final length = isPublic ? 4 : 24;
+    return List.generate(
+        length, (_) => _alphabet[rng.nextInt(_alphabet.length)]).join();
   }
 
   static String normalizeCode(String input) {
     return input.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
   }
+
+  static bool isValidRoomCode(String code) =>
+      (code.length == 4 || code.length == 24) &&
+      code.split('').every(_alphabet.contains);
 }
 
 class RoomAnnouncement {
@@ -168,11 +174,29 @@ class RoomAnnouncement {
         'inGame': inGame,
       };
 
-  static RoomAnnouncement? fromJson(Map<String, dynamic> json, String senderIp) {
+  RoomAnnouncement withCode(String roomCode) => RoomAnnouncement(
+        code: roomCode,
+        gameId: gameId,
+        gameTitle: gameTitle,
+        hostName: hostName,
+        hostIp: hostIp,
+        wsPort: wsPort,
+        playerCount: playerCount,
+        maxPlayers: maxPlayers,
+        isPublic: isPublic,
+        inGame: inGame,
+        lastSeen: lastSeen,
+      );
+
+  static RoomAnnouncement? fromJson(
+      Map<String, dynamic> json, String senderIp) {
     if (json['magic'] != LanProtocol.magic) return null;
     final code = json['code']?.toString() ?? '';
     final gameId = json['gameId']?.toString() ?? '';
-    if (code.length != 4 || gameId.isEmpty) return null;
+    if ((code.isNotEmpty && !LanProtocol.isValidRoomCode(code)) ||
+        gameId.isEmpty) {
+      return null;
+    }
     return RoomAnnouncement(
       code: code,
       gameId: gameId,

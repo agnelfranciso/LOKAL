@@ -380,7 +380,8 @@ class _PassDeviceCurtainState extends State<PassDeviceCurtain>
                               const SizedBox(height: 4),
                               Text(
                                 'Release to close shutter',
-                                style: TextStyle(fontSize: 13, color: secondary),
+                                style:
+                                    TextStyle(fontSize: 13, color: secondary),
                               ),
                               const Spacer(),
                               // Tactile grabber pill
@@ -405,26 +406,31 @@ class _PassDeviceCurtainState extends State<PassDeviceCurtain>
           ),
 
           const SizedBox(height: 24),
-          if (_hasPeeked)
-            GlassButton.custom(
-              onTap: () {
-                HapticFeedback.lightImpact();
-                widget.onDone();
-              },
-              width: double.infinity,
-              height: 52,
-              shape: LokalTheme.btnShape,
-              style: GlassButtonStyle.prominent,
-              tintColor: widget.accent,
-              child: Text(
-                widget.nextButtonLabel,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: CupertinoColors.white,
-                ),
-              ),
-            ),
+          SizedBox(
+            width: double.infinity,
+            height: 52,
+            child: _hasPeeked
+                ? GlassButton.custom(
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      widget.onDone();
+                    },
+                    width: double.infinity,
+                    height: 52,
+                    shape: LokalTheme.btnShape,
+                    style: GlassButtonStyle.prominent,
+                    tintColor: widget.accent,
+                    child: Text(
+                      widget.nextButtonLabel,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: CupertinoColors.white,
+                      ),
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
         ],
       ),
     );
@@ -503,9 +509,13 @@ class GameEndView extends StatelessWidget {
               children: [
                 for (var i = 0; i < sorted.length; i++) ...[
                   if (i > 0)
-                    Container(height: 0.6, color: border, margin: const EdgeInsets.only(left: 64)),
+                    Container(
+                        height: 0.6,
+                        color: border,
+                        margin: const EdgeInsets.only(left: 64)),
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 12),
                     child: Row(
                       children: [
                         SizedBox(
@@ -601,7 +611,7 @@ void showGameRulesSheet(BuildContext context, GameInfo game) {
     if (game.mode.supportsLan)
       (
         q: 'How do friends join my LAN room?',
-        a: 'Share the 4-character room code shown in your lobby. Public rooms also appear automatically in the Join tab on the same Wi-Fi.',
+        a: 'Share the room code shown in your lobby. Public rooms also appear automatically in the Join tab on the same Wi-Fi.',
       ),
     if (game.mode.supportsLan)
       (

@@ -6,9 +6,11 @@ labels: bug
 ---
 
 ### Device & Mode
-- **Device / OS:** (e.g. Android 15 / iOS 18)
-- **LOKAL Version:** Full / Lite
-- **Play Mode:** Pass & Play / LAN Public / LAN Private (Wi-Fi or Hotspot)
+- **Device / OS:** Include device manufacturer/model and OS version (Android API level/ABI or iOS hardware model where available).
+- **LOKAL Version:** Full / Lite, version and build number.
+- **Play Mode:** Pass & Play / LAN Public / LAN Private (Wi-Fi or Hotspot), or Not specified.
+- **Family Safe:** Enabled / Disabled / Not specified.
+- **Default LAN Visibility:** Public / Private / Not specified.
 
 ### What Happened
 Describe the bug clearly:

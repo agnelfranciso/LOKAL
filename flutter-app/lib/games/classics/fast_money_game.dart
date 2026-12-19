@@ -6,22 +6,44 @@ import '../../data/prompts_classics.dart';
 import '../../models/app_prefs.dart';
 import '../../models/game_catalog.dart';
 import '../../models/player.dart';
-import '../../services/lan_session.dart';
 import '../../theme/lokal_theme.dart';
 import '../../widgets/lokal_widgets.dart';
+
+String normalizeFastMoneyAnswer(String answer) => answer
+    .toLowerCase()
+    .replaceAll(RegExp(r'[^a-z0-9\s]'), ' ')
+    .replaceAll(RegExp(r'\s+'), ' ')
+    .trim();
+
+bool isDuplicateFastMoneyAnswer(String answer, Iterable<String> priorAnswers) {
+  final normalized = normalizeFastMoneyAnswer(answer);
+  return normalized.isNotEmpty &&
+      priorAnswers.any(
+        (prior) => normalizeFastMoneyAnswer(prior) == normalized,
+      );
+}
+
+int scoreFastMoneyAnswer(FastMoneyQuestion question, String answer) {
+  final normalized = normalizeFastMoneyAnswer(answer);
+  if (normalized.isEmpty) return 0;
+  for (final entry in question.answers.entries) {
+    if (RegExp('\\b${RegExp.escape(entry.key)}\\b').hasMatch(normalized)) {
+      return entry.value;
+    }
+  }
+  return 0;
+}
 
 class FastMoneyGameScreen extends StatefulWidget {
   final GameInfo game;
   final List<Player> players;
   final UserPrefs prefs;
-  final LanSession? lanSession;
 
   const FastMoneyGameScreen({
     super.key,
     required this.game,
     required this.players,
     required this.prefs,
-    this.lanSession,
   });
 
   @override
@@ -35,32 +57,17 @@ class _FastMoneyGameScreenState extends State<FastMoneyGameScreen> {
   late List<Player> _players;
   int _playerIdx = 0;
   late List<FastMoneyQuestion> _questions;
-  int _secondsLeft = 40;
+  int _secondsLeft = 20;
   Timer? _timer;
   String _phase = 'ready'; // ready, play, results, end
+  List<String> _firstAnswers = [];
   List<({String prompt, String answer, int pts})> _roundBreakdown = [];
-
-  bool get isLan => widget.lanSession != null && widget.lanSession!.isActive;
-  bool get isHost => !isLan || widget.lanSession!.isHost;
 
   @override
   void initState() {
     super.initState();
     _players = widget.players.map((p) => p.copyWith()).toList();
     _pickQuestions();
-    if (isLan) {
-      widget.lanSession!.addListener(_onLan);
-      widget.lanSession!.onGameReplayed = _onReplay;
-      widget.lanSession!.onRoomEnded = (_) {
-        if (mounted) Navigator.of(context).pop();
-      };
-      if (isHost) {
-        widget.lanSession!.onHostReceivedAction = _onClientAction;
-        _phase = 'play';
-        _startClock();
-        _syncLan();
-      }
-    }
   }
 
   @override
@@ -69,55 +76,19 @@ class _FastMoneyGameScreenState extends State<FastMoneyGameScreen> {
     for (final c in _ctrls) {
       c.dispose();
     }
-    if (isLan) {
-      widget.lanSession!.removeListener(_onLan);
-      if (widget.lanSession!.onGameReplayed == _onReplay) {
-        widget.lanSession!.onGameReplayed = null;
-      }
-    }
     super.dispose();
   }
 
-  void _onLan() {
-    if (mounted && !isHost) {
-      final indices = (widget.lanSession!.publicState['qIndices'] as List?)
-              ?.map((e) => (e as num).toInt())
-              .toList() ??
-          [];
-      if (indices.length == 5) {
-        _questions = indices.map((i) => ClassicsData.fastMoneyQuestions[i]).toList();
-      }
-      setState(() => _players = widget.lanSession!.players);
-    }
-  }
-
   void _onReplay() {
-    if (isHost) {
-      for (final p in _players) {
-        p.score = 0;
-      }
-      _playerIdx = 0;
-      _pickQuestions();
-      _phase = isLan ? 'play' : 'ready';
-      if (isLan) {
-        _startClock();
-        _syncLan();
-      } else {
-        setState(() {});
-      }
+    for (final p in _players) {
+      p.score = 0;
     }
-  }
-
-  void _onClientAction(String pid, String action, Map<String, dynamic> payload) {
-    if (action == 'submit_fast') {
-      final answers = (payload['answers'] as List?)?.map((e) => e.toString()).toList() ?? [];
-      var total = 0;
-      for (var i = 0; i < 5 && i < answers.length; i++) {
-        total += _scoreAnswer(_questions[i], answers[i]);
-      }
-      _players.firstWhere((p) => p.id == pid).score += total;
-      _syncLan();
-    }
+    _playerIdx = 0;
+    _pickQuestions();
+    _firstAnswers = [];
+    _roundBreakdown = [];
+    _phase = 'ready';
+    setState(() {});
   }
 
   void _pickQuestions() {
@@ -129,85 +100,53 @@ class _FastMoneyGameScreenState extends State<FastMoneyGameScreen> {
     }
   }
 
-  int _scoreAnswer(FastMoneyQuestion q, String raw) {
-    final lower = raw.trim().toLowerCase();
-    if (lower.isEmpty) return 0;
-    for (final e in q.answers.entries) {
-      if (lower.contains(e.key) || e.key.contains(lower)) {
-        return e.value;
-      }
-    }
-    return 4; // Participation survey match
-  }
-
   void _startClock() {
     _timer?.cancel();
-    _secondsLeft = 40;
+    _secondsLeft = _playerIdx == 0 ? 20 : 25;
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
-      if (_secondsLeft > 0) {
+      if (_secondsLeft > 1) {
         setState(() => _secondsLeft--);
       } else {
+        setState(() => _secondsLeft = 0);
         _submit();
       }
     });
   }
 
   void _submit() {
+    if (_phase != 'play') return;
     _timer?.cancel();
     final ans = _ctrls.map((c) => c.text.trim()).toList();
     _roundBreakdown = [];
     var total = 0;
     for (var i = 0; i < 5; i++) {
-      final pts = _scoreAnswer(_questions[i], ans[i]);
+      final duplicate =
+          _playerIdx == 1 && isDuplicateFastMoneyAnswer(ans[i], _firstAnswers);
+      final pts = duplicate ? 0 : scoreFastMoneyAnswer(_questions[i], ans[i]);
       total += pts;
       _roundBreakdown.add((
         prompt: _questions[i].prompt,
-        answer: ans[i].isEmpty ? '(Blank)' : ans[i],
+        answer: duplicate
+            ? '${ans[i]} (repeat — no points)'
+            : (ans[i].isEmpty ? '(Blank)' : ans[i]),
         pts: pts,
       ));
     }
 
-    if (isLan) {
-      if (isHost) {
-        _players.firstWhere((p) => p.id == widget.prefs.deviceId).score += total;
-        _phase = 'results';
-        _syncLan();
-      } else {
-        widget.lanSession!.sendAction('submit_fast', {'answers': ans});
-        setState(() => _phase = 'results');
-      }
-    } else {
-      _players[_playerIdx].score += total;
-      setState(() => _phase = 'results');
-    }
-  }
-
-  void _syncLan() {
-    if (!isLan || !isHost) return;
-    final indices = _questions
-        .map((q) => ClassicsData.fastMoneyQuestions.indexOf(q))
-        .toList();
-    widget.lanSession!.pushState(
-      {
-        'phase': _phase,
-        'qIndices': indices,
-      },
-      updatedPlayers: _players,
-    );
+    if (_playerIdx == 0) _firstAnswers = ans;
+    _players[_playerIdx].score += total;
+    setState(() => _phase = 'results');
   }
 
   @override
   Widget build(BuildContext context) {
     final primary = LokalTheme.primaryText(context);
     final secondary = LokalTheme.secondaryText(context);
-    final card = LokalTheme.card(context);
     final chip = LokalTheme.chip(context);
-
-    final pub = isLan && !isHost ? widget.lanSession!.publicState : null;
-    final phase = pub != null && _phase != 'results'
-        ? (pub['phase']?.toString() ?? 'play')
-        : _phase;
+    final secondsPerTurn = _playerIdx == 0 ? 20 : 25;
+    final teamScore =
+        _players.fold<int>(0, (total, player) => total + player.score);
 
     return CupertinoPageScaffold(
       backgroundColor: LokalTheme.bg(context),
@@ -216,22 +155,23 @@ class _FastMoneyGameScreenState extends State<FastMoneyGameScreen> {
           children: [
             GameTopBar(
               title: 'Fast Money',
-              subtitle: '5 Survey Questions in 40s',
+              subtitle:
+                  'Contestant ${_playerIdx + 1} · $secondsPerTurn seconds',
               accent: widget.game.accent,
-              onClose: () async {
+              onClose: () {
                 _timer?.cancel();
-                if (isLan) await widget.lanSession!.leaveOrClose();
-                if (context.mounted) Navigator.of(context).pop();
+                Navigator.of(context).pop();
               },
               actions: [
                 GlassIconButton(
-                  icon: Icon(CupertinoIcons.question_circle, size: 18, color: primary),
+                  icon: Icon(CupertinoIcons.question_circle,
+                      size: 18, color: primary),
                   onPressed: () => showGameRulesSheet(context, widget.game),
                 ),
               ],
             ),
             Expanded(
-              child: switch (phase) {
+              child: switch (_phase) {
                 'ready' => Padding(
                     padding: const EdgeInsets.all(24),
                     child: Column(
@@ -239,16 +179,21 @@ class _FastMoneyGameScreenState extends State<FastMoneyGameScreen> {
                       children: [
                         PlayerAvatar(player: _players[_playerIdx], size: 68),
                         const SizedBox(height: 14),
-                        Text('${_players[_playerIdx].name}’s Sprint',
-                            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: primary)),
+                        Text('${_players[_playerIdx].name}’s Fast Money Round',
+                            style: TextStyle(
+                                fontSize: 24,
+                                fontWeight: FontWeight.w700,
+                                color: primary)),
                         const SizedBox(height: 8),
-                        Text('Answer 5 survey questions in 40 seconds with what MOST people would say!',
+                        Text(
+                            _playerIdx == 0
+                                ? 'Answer five survey questions in 20 seconds. Give the most popular answer you can.'
+                                : 'Answer the same five questions in 25 seconds. Do not repeat the first player’s answers.',
                             textAlign: TextAlign.center,
                             style: TextStyle(fontSize: 15, color: secondary)),
                         const SizedBox(height: 24),
                         GlassButton.custom(
                           onTap: () {
-                            _pickQuestions();
                             _phase = 'play';
                             _startClock();
                             setState(() {});
@@ -258,8 +203,10 @@ class _FastMoneyGameScreenState extends State<FastMoneyGameScreen> {
                           shape: LokalTheme.btnShape,
                           style: GlassButtonStyle.prominent,
                           tintColor: widget.game.accent,
-                          child: const Text('Start 40s Clock',
-                              style: TextStyle(fontWeight: FontWeight.w600, color: CupertinoColors.white)),
+                          child: Text('Start $secondsPerTurn-Second Clock',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  color: CupertinoColors.white)),
                         ),
                       ],
                     ),
@@ -273,22 +220,46 @@ class _FastMoneyGameScreenState extends State<FastMoneyGameScreen> {
                           style: TextStyle(
                             fontSize: 38,
                             fontWeight: FontWeight.w700,
-                            color: _secondsLeft <= 10 ? LokalTheme.red : widget.game.accent,
+                            color: _secondsLeft <= 10
+                                ? LokalTheme.red
+                                : widget.game.accent,
                           ),
                         ),
                       ),
                       const SizedBox(height: 12),
                       for (var i = 0; i < 5; i++) ...[
                         Text('${i + 1}. ${_questions[i].prompt}',
-                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: primary)),
+                            style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: primary)),
                         const SizedBox(height: 6),
                         CupertinoTextField(
                           controller: _ctrls[i],
-                          placeholder: 'Top crowd answer…',
+                          onChanged: (_) => setState(() {}),
+                          placeholder: 'Your answer…',
                           style: TextStyle(color: primary),
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                          decoration: BoxDecoration(color: chip, borderRadius: BorderRadius.circular(12)),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 10),
+                          decoration: BoxDecoration(
+                              color: chip,
+                              borderRadius: BorderRadius.circular(12)),
                         ),
+                        if (_playerIdx == 1 &&
+                            isDuplicateFastMoneyAnswer(
+                              _ctrls[i].text,
+                              _firstAnswers,
+                            ))
+                          Padding(
+                            padding: const EdgeInsets.only(top: 5),
+                            child: Text(
+                              'Repeat answer — enter a different response',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: LokalTheme.red,
+                              ),
+                            ),
+                          ),
                         const SizedBox(height: 12),
                       ],
                       GlassButton.custom(
@@ -299,7 +270,9 @@ class _FastMoneyGameScreenState extends State<FastMoneyGameScreen> {
                         style: GlassButtonStyle.prominent,
                         tintColor: widget.game.accent,
                         child: const Text('Lock In Answers',
-                            style: TextStyle(fontWeight: FontWeight.w600, color: CupertinoColors.white)),
+                            style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                                color: CupertinoColors.white)),
                       ),
                     ],
                   ),
@@ -307,7 +280,10 @@ class _FastMoneyGameScreenState extends State<FastMoneyGameScreen> {
                     padding: const EdgeInsets.all(20),
                     children: [
                       Text('Survey Score Breakdown',
-                          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: primary)),
+                          style: TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w700,
+                              color: primary)),
                       const SizedBox(height: 12),
                       GlassGroupedSection(
                         surfaceStyle: GlassSurfaceStyle.solid,
@@ -316,9 +292,12 @@ class _FastMoneyGameScreenState extends State<FastMoneyGameScreen> {
                           for (final b in _roundBreakdown)
                             GlassListTile(
                               title: Text(b.answer,
-                                  style: TextStyle(fontWeight: FontWeight.w600, color: primary)),
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      color: primary)),
                               subtitle: Text(b.prompt,
-                                  style: TextStyle(fontSize: 12, color: secondary)),
+                                  style: TextStyle(
+                                      fontSize: 12, color: secondary)),
                               trailing: Text('+${b.pts}',
                                   style: TextStyle(
                                       fontSize: 16,
@@ -328,51 +307,46 @@ class _FastMoneyGameScreenState extends State<FastMoneyGameScreen> {
                         ],
                       ),
                       const SizedBox(height: 20),
-                      if (isHost)
-                        GlassButton.custom(
-                          onTap: () {
-                            if (!isLan && _playerIdx + 1 < _players.length) {
-                              setState(() {
-                                _playerIdx++;
-                                _phase = 'ready';
-                              });
-                            } else {
-                              _phase = 'end';
-                              if (isLan) _syncLan();
-                              setState(() {});
+                      GlassButton.custom(
+                        onTap: () {
+                          if (_playerIdx == 0) {
+                            for (final controller in _ctrls) {
+                              controller.clear();
                             }
-                          },
-                          width: double.infinity,
-                          height: 52,
-                          shape: LokalTheme.btnShape,
-                          style: GlassButtonStyle.prominent,
-                          tintColor: widget.game.accent,
-                          child: Text(
-                            !isLan && _playerIdx + 1 < _players.length
-                                ? 'Next Player'
-                                : 'Final Leaderboard',
-                            style: const TextStyle(fontWeight: FontWeight.w600, color: CupertinoColors.white),
-                          ),
+                            setState(() {
+                              _playerIdx = 1;
+                              _phase = 'ready';
+                            });
+                          } else {
+                            setState(() => _phase = 'end');
+                          }
+                        },
+                        width: double.infinity,
+                        height: 52,
+                        shape: LokalTheme.btnShape,
+                        style: GlassButtonStyle.prominent,
+                        tintColor: widget.game.accent,
+                        child: Text(
+                          _playerIdx == 0
+                              ? 'Pass to Contestant 2'
+                              : 'Final Results',
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: CupertinoColors.white),
                         ),
+                      ),
                     ],
                   ),
                 _ => GameEndView(
-                    title: 'Fast Money Winner!',
-                    subtitle: 'Highest crowd-think score takes it.',
+                    title: teamScore >= 200
+                        ? 'Fast Money Won!'
+                        : 'Fast Money Round Over',
+                    subtitle: 'Combined score: $teamScore / 200 points.',
                     accent: widget.game.accent,
                     players: _players,
-                    canReplay: isHost,
-                    onReplay: () {
-                      if (isLan) {
-                        widget.lanSession!.triggerReplay();
-                      } else {
-                        _onReplay();
-                      }
-                    },
-                    onExit: () async {
-                      if (isLan) await widget.lanSession!.leaveOrClose();
-                      if (mounted) Navigator.of(context).pop();
-                    },
+                    canReplay: true,
+                    onReplay: _onReplay,
+                    onExit: () => Navigator.of(context).pop(),
                   ),
               },
             ),

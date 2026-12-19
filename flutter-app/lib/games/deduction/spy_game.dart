@@ -10,6 +10,9 @@ import '../../services/lan_session.dart';
 import '../../theme/lokal_theme.dart';
 import '../../widgets/lokal_widgets.dart';
 
+bool isCorrectSpyLocationGuess(String guess, String location) =>
+    guess.trim().toLowerCase() == location.trim().toLowerCase();
+
 class SpyGameScreen extends StatefulWidget {
   final GameInfo game;
   final List<Player> players;
@@ -39,6 +42,7 @@ class _SpyGameScreenState extends State<SpyGameScreen> {
   int _secondsLeft = 300;
   Timer? _timer;
   String _winner = '';
+  bool _timeExpired = false;
 
   bool get isLan => widget.lanSession != null && widget.lanSession!.isActive;
   bool get isHost => !isLan || widget.lanSession!.isHost;
@@ -74,7 +78,9 @@ class _SpyGameScreenState extends State<SpyGameScreen> {
   }
 
   void _onLan() {
-    if (mounted && !isHost) setState(() => _players = widget.lanSession!.players);
+    if (mounted && !isHost) {
+      setState(() => _players = widget.lanSession!.players);
+    }
   }
 
   void _onReplay() {
@@ -83,7 +89,8 @@ class _SpyGameScreenState extends State<SpyGameScreen> {
 
   void _newRound() {
     _timer?.cancel();
-    _location = DeductionData.spyLocations[_rng.nextInt(DeductionData.spyLocations.length)];
+    _location = DeductionData
+        .spyLocations[_rng.nextInt(DeductionData.spyLocations.length)];
     _spyId = _players[_rng.nextInt(_players.length)].id;
     final rolesCopy = List<String>.from(_location.roles)..shuffle(_rng);
     _roles = {};
@@ -93,6 +100,7 @@ class _SpyGameScreenState extends State<SpyGameScreen> {
     _revealIdx = 0;
     _secondsLeft = 300;
     _winner = '';
+    _timeExpired = false;
     _phase = isLan ? 'discuss' : 'reveal';
     if (isLan) {
       _startClock();
@@ -106,11 +114,16 @@ class _SpyGameScreenState extends State<SpyGameScreen> {
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
-      if (_secondsLeft > 0) {
+      if (_secondsLeft > 1) {
         setState(() => _secondsLeft--);
         if (isLan && isHost && _secondsLeft % 5 == 0) _syncLan();
       } else {
         _timer?.cancel();
+        setState(() {
+          _secondsLeft = 0;
+          _timeExpired = true;
+        });
+        if (isLan && isHost) _syncLan();
       }
     });
   }
@@ -130,6 +143,7 @@ class _SpyGameScreenState extends State<SpyGameScreen> {
       {
         'phase': _phase,
         'secondsLeft': _secondsLeft,
+        'timeExpired': _timeExpired,
         'winner': _winner,
         'location': _phase == 'result' ? _location.name : '',
         'spyId': _phase == 'result' ? _spyId : '',
@@ -171,7 +185,10 @@ class _SpyGameScreenState extends State<SpyGameScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('Possible Locations',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: primary)),
+                    style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        color: primary)),
                 const SizedBox(height: 12),
                 Wrap(
                   spacing: 8,
@@ -179,13 +196,73 @@ class _SpyGameScreenState extends State<SpyGameScreen> {
                   children: [
                     for (final loc in DeductionData.spyLocations)
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
                         decoration: BoxDecoration(
                           color: LokalTheme.chip(ctx),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(loc.name,
-                            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: primary)),
+                            style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                                color: primary)),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _showSpyGuessSheet() {
+    GlassModalSheet.show(
+      context: context,
+      surfaceStyle: GlassSurfaceStyle.solid,
+      initialState: GlassSheetState.half,
+      builder: (ctx) {
+        final primary = LokalTheme.primaryText(ctx);
+        final secondary = LokalTheme.secondaryText(ctx);
+        return InheritedGlassSurfaceStyle(
+          surfaceStyle: GlassSurfaceStyle.solid,
+          child: SafeArea(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
+              children: [
+                Text(
+                  'Where does the Spy think they are?',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    color: primary,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                GlassGroupedSection(
+                  surfaceStyle: GlassSurfaceStyle.solid,
+                  margin: EdgeInsets.zero,
+                  children: [
+                    for (final location in DeductionData.spyLocations)
+                      GlassListTile(
+                        onTap: () {
+                          Navigator.of(ctx).pop();
+                          _finish(!isCorrectSpyLocationGuess(
+                            location.name,
+                            _location.name,
+                          ));
+                        },
+                        title: Text(
+                          location.name,
+                          style: TextStyle(color: primary),
+                        ),
+                        trailing: Icon(
+                          CupertinoIcons.chevron_right,
+                          size: 15,
+                          color: secondary,
+                        ),
                       ),
                   ],
                 ),
@@ -205,8 +282,12 @@ class _SpyGameScreenState extends State<SpyGameScreen> {
     final border = LokalTheme.border(context);
 
     final pub = isLan && !isHost ? widget.lanSession!.publicState : null;
-    final phase = pub != null ? (pub['phase']?.toString() ?? 'discuss') : _phase;
-    final secs = pub != null ? ((pub['secondsLeft'] as num?)?.toInt() ?? 300) : _secondsLeft;
+    final phase =
+        pub != null ? (pub['phase']?.toString() ?? 'discuss') : _phase;
+    final secs = pub != null
+        ? ((pub['secondsLeft'] as num?)?.toInt() ?? 300)
+        : _secondsLeft;
+    final timeExpired = pub != null ? pub['timeExpired'] == true : _timeExpired;
 
     return CupertinoPageScaffold(
       backgroundColor: LokalTheme.bg(context),
@@ -228,7 +309,8 @@ class _SpyGameScreenState extends State<SpyGameScreen> {
                 ),
                 const SizedBox(width: 8),
                 GlassIconButton(
-                  icon: Icon(CupertinoIcons.question_circle, size: 18, color: primary),
+                  icon: Icon(CupertinoIcons.question_circle,
+                      size: 18, color: primary),
                   onPressed: () => showGameRulesSheet(context, widget.game),
                 ),
               ],
@@ -236,7 +318,8 @@ class _SpyGameScreenState extends State<SpyGameScreen> {
             Expanded(
               child: switch (phase) {
                 'reveal' => _buildReveal(primary, secondary),
-                'discuss' => _buildDiscuss(primary, secondary, card, border, secs),
+                'discuss' => _buildDiscuss(
+                    primary, secondary, card, border, secs, timeExpired),
                 _ => _buildResult(pub),
               },
             ),
@@ -256,6 +339,8 @@ class _SpyGameScreenState extends State<SpyGameScreen> {
       nextButtonLabel:
           _revealIdx + 1 < _players.length ? 'Hide & Pass' : 'Start Clock',
       revealedContent: Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Text(
             isSpy ? 'YOU ARE THE SPY' : _location.name,
@@ -272,7 +357,8 @@ class _SpyGameScreenState extends State<SpyGameScreen> {
                 ? 'Blend in and deduce the location!'
                 : 'Your Role: ${_roles[p.id]}',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: primary),
+            style: TextStyle(
+                fontSize: 15, fontWeight: FontWeight.w600, color: primary),
           ),
         ],
       ),
@@ -293,6 +379,7 @@ class _SpyGameScreenState extends State<SpyGameScreen> {
     Color card,
     Color border,
     int secs,
+    bool timeExpired,
   ) {
     final mins = (secs ~/ 60).toString();
     final rem = (secs % 60).toString().padLeft(2, '0');
@@ -309,16 +396,21 @@ class _SpyGameScreenState extends State<SpyGameScreen> {
               decoration: BoxDecoration(
                 color: card,
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: widget.game.accent.withValues(alpha: 0.4)),
+                border: Border.all(
+                    color: widget.game.accent.withValues(alpha: 0.4)),
               ),
               child: Column(
                 children: [
                   Text(
-                    priv['isSpy'] == true ? 'YOU ARE THE SPY' : '${priv['location']}',
+                    priv['isSpy'] == true
+                        ? 'YOU ARE THE SPY'
+                        : '${priv['location']}',
                     style: TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.w700,
-                      color: priv['isSpy'] == true ? LokalTheme.red : widget.game.accent,
+                      color: priv['isSpy'] == true
+                          ? LokalTheme.red
+                          : widget.game.accent,
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -356,9 +448,12 @@ class _SpyGameScreenState extends State<SpyGameScreen> {
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    'Ask sharp questions about the location.\nTap the Map icon to view all 18 locations.',
+                    timeExpired
+                        ? 'Time is up. Make a final accusation, then resolve the vote.'
+                        : 'Ask sharp questions about the location.\nTap the Map icon to view all 18 locations.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 14, height: 1.4, color: secondary),
+                    style:
+                        TextStyle(fontSize: 14, height: 1.4, color: secondary),
                   ),
                 ],
               ),
@@ -366,6 +461,22 @@ class _SpyGameScreenState extends State<SpyGameScreen> {
           ),
           if (isHost) ...[
             const SizedBox(height: 16),
+            GlassButton.custom(
+              onTap: _showSpyGuessSheet,
+              width: double.infinity,
+              height: 50,
+              shape: LokalTheme.btnShape,
+              style: GlassButtonStyle.prominent,
+              tintColor: widget.game.accent,
+              child: const Text(
+                'Spy Guesses Location',
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: CupertinoColors.white,
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
             Row(
               children: [
                 Expanded(
@@ -375,8 +486,10 @@ class _SpyGameScreenState extends State<SpyGameScreen> {
                     shape: LokalTheme.btnShape,
                     style: GlassButtonStyle.filled,
                     tintColor: LokalTheme.red,
-                    child: const Text('Spy Wins',
-                        style: TextStyle(fontWeight: FontWeight.w600, color: LokalTheme.red)),
+                    child: const Text('Spy Wins (not caught)',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: LokalTheme.red)),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -387,8 +500,10 @@ class _SpyGameScreenState extends State<SpyGameScreen> {
                     shape: LokalTheme.btnShape,
                     style: GlassButtonStyle.prominent,
                     tintColor: widget.game.accent,
-                    child: const Text('Spy Caught!',
-                        style: TextStyle(fontWeight: FontWeight.w600, color: CupertinoColors.white)),
+                    child: const Text('Spy Caught (vote)',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: CupertinoColors.white)),
                   ),
                 ),
               ],
@@ -400,10 +515,13 @@ class _SpyGameScreenState extends State<SpyGameScreen> {
   }
 
   Widget _buildResult(Map<String, dynamic>? pub) {
-    final loc = pub != null ? pub['location']?.toString() ?? '' : _location.name;
+    final loc =
+        pub != null ? pub['location']?.toString() ?? '' : _location.name;
     final spyId = pub != null ? pub['spyId']?.toString() ?? '' : _spyId;
-    final spy = _players.firstWhere((p) => p.id == spyId, orElse: () => _players.first);
-    final win = pub != null ? pub['winner']?.toString() ?? 'Round Over' : _winner;
+    final spy =
+        _players.firstWhere((p) => p.id == spyId, orElse: () => _players.first);
+    final win =
+        pub != null ? pub['winner']?.toString() ?? 'Round Over' : _winner;
 
     return GameEndView(
       title: win,

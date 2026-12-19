@@ -27,14 +27,21 @@ class MurderGameScreen extends StatefulWidget {
   State<MurderGameScreen> createState() => _MurderGameScreenState();
 }
 
+bool murderPairCaughtMurderer({
+  required String firstTargetId,
+  required String secondTargetId,
+  required String murdererId,
+}) =>
+    firstTargetId == secondTargetId && firstTargetId == murdererId;
+
 class _MurderGameScreenState extends State<MurderGameScreen> {
   final _rng = Random();
   late List<Player> _players;
   late String _murdererId;
-  late String _detectiveId;
-  String _phase = 'reveal'; // reveal, active, accuse, result
+  String _phase = 'reveal'; // reveal, active, result
   int _revealIdx = 0;
-  int _accusationsLeft = 2;
+  String? _pendingAccuserId;
+  String? _pendingTargetId;
   String _winner = '';
 
   bool get isLan => widget.lanSession != null && widget.lanSession!.isActive;
@@ -71,38 +78,62 @@ class _MurderGameScreenState extends State<MurderGameScreen> {
   }
 
   void _onLan() {
-    if (mounted && !isHost) setState(() => _players = widget.lanSession!.players);
+    if (mounted && !isHost)
+      setState(() => _players = widget.lanSession!.players);
   }
 
   void _onReplay() {
     if (isHost) _deal();
   }
 
-  void _onClientAction(String pid, String action, Map<String, dynamic> payload) {
+  void _onClientAction(
+      String pid, String action, Map<String, dynamic> payload) {
     if (action == 'eliminated') {
-      final p = _players.firstWhere((x) => x.id == pid, orElse: () => _players.first);
-      if (p.id == _murdererId) return;
-      p.isAlive = false;
-      _checkMurdererWin();
-    } else if (action == 'accuse' && pid == _detectiveId) {
+      _markEliminated(pid);
+    } else if (action == 'accuse' && pid != _murdererId) {
       final targetId = payload['targetId']?.toString() ?? '';
-      _handleAccusation(targetId);
+      _handleAccusation(pid, targetId);
     }
+  }
+
+  Future<void> _showAccusationPicker(String accuserId) async {
+    final targets = _players
+        .where((player) => player.isAlive && player.id != accuserId)
+        .toList();
+    if (targets.isEmpty) return;
+    final targetId = await showCupertinoModalPopup<String>(
+      context: context,
+      builder: (context) => CupertinoActionSheet(
+        title: const Text('Who are you accusing?'),
+        actions: [
+          for (final player in targets)
+            CupertinoActionSheetAction(
+              onPressed: () => Navigator.pop(context, player.id),
+              child: Text(player.name),
+            ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+      ),
+    );
+    if (targetId != null) _handleAccusation(accuserId, targetId);
   }
 
   void _deal() {
     for (final p in _players) {
       p.isAlive = true;
     }
-    final s = List<Player>.from(_players)..shuffle(_rng);
-    _murdererId = s[0].id;
-    _detectiveId = s[1].id;
-    _accusationsLeft = 2;
+    _murdererId = _players[_rng.nextInt(_players.length)].id;
+    _pendingAccuserId = null;
+    _pendingTargetId = null;
     _revealIdx = 0;
     _winner = '';
     _phase = isLan ? 'active' : 'reveal';
     if (isLan) {
       _syncLan();
+      if (mounted) setState(() {});
     } else {
       setState(() {});
     }
@@ -112,18 +143,15 @@ class _MurderGameScreenState extends State<MurderGameScreen> {
     if (!isLan || !isHost) return;
     final priv = <String, Map<String, dynamic>>{};
     for (final p in _players) {
-      final role = p.id == _murdererId
-          ? 'Murderer'
-          : (p.id == _detectiveId ? 'Detective' : 'Citizen');
-      priv[p.id] = {'role': role};
+      priv[p.id] = {'role': p.id == _murdererId ? 'Murderer' : 'Citizen'};
     }
     widget.lanSession!.pushState(
       {
         'phase': _phase,
-        'accusationsLeft': _accusationsLeft,
         'winner': _winner,
+        'pendingAccuserId': _pendingAccuserId ?? '',
+        'pendingTargetId': _pendingTargetId ?? '',
         'murdererId': _phase == 'result' ? _murdererId : '',
-        'detectiveId': _detectiveId,
       },
       privateByPlayerId: priv,
       hostPrivateState: priv[widget.prefs.deviceId],
@@ -132,34 +160,75 @@ class _MurderGameScreenState extends State<MurderGameScreen> {
   }
 
   void _checkMurdererWin() {
-    final alive = _players.where((p) => p.isAlive).length;
-    if (alive <= 2) {
+    final livingCivilians =
+        _players.where((p) => p.isAlive && p.id != _murdererId).length;
+    if (livingCivilians == 0) {
       _winner = 'Murderer Wins!';
       _players.firstWhere((p) => p.id == _murdererId).score += 2;
       _phase = 'result';
     }
-    if (isLan) _syncLan();
-    setState(() {});
   }
 
-  void _handleAccusation(String targetId) {
-    if (targetId == _murdererId) {
-      _winner = 'Detective Caught the Murderer!';
-      _players.firstWhere((p) => p.id == _detectiveId).score += 2;
-      for (final p in _players) {
-        if (p.id != _murdererId && p.id != _detectiveId) p.score += 1;
-      }
-      _phase = 'result';
+  void _markEliminated(String playerId) {
+    final playerIndex = _players.indexWhere((p) => p.id == playerId);
+    if (_phase != 'active' ||
+        playerIndex < 0 ||
+        !_players[playerIndex].isAlive ||
+        playerId == _murdererId) {
+      return;
+    }
+    _players[playerIndex].isAlive = false;
+    if (_pendingAccuserId == playerId) {
+      _pendingAccuserId = null;
+      _pendingTargetId = null;
+    }
+    _checkMurdererWin();
+    _syncLan();
+    if (mounted) setState(() {});
+  }
+
+  void _handleAccusation(String accuserId, String targetId) {
+    final accuserIndex = _players.indexWhere((p) => p.id == accuserId);
+    final targetIndex = _players.indexWhere((p) => p.id == targetId);
+    if (_phase != 'active' ||
+        accuserIndex < 0 ||
+        targetIndex < 0 ||
+        !_players[accuserIndex].isAlive ||
+        accuserId == _murdererId ||
+        !_players[targetIndex].isAlive ||
+        targetId == accuserId ||
+        _pendingAccuserId == accuserId) {
+      return;
+    }
+
+    if (_pendingAccuserId == null) {
+      _pendingAccuserId = accuserId;
+      _pendingTargetId = targetId;
     } else {
-      _accusationsLeft--;
-      if (_accusationsLeft <= 0) {
-        _winner = 'Murderer Escaped!';
-        _players.firstWhere((p) => p.id == _murdererId).score += 2;
+      final firstAccuserId = _pendingAccuserId!;
+      final firstTargetId = _pendingTargetId!;
+      _pendingAccuserId = null;
+      _pendingTargetId = null;
+      if (murderPairCaughtMurderer(
+        firstTargetId: firstTargetId,
+        secondTargetId: targetId,
+        murdererId: _murdererId,
+      )) {
+        _players.firstWhere((p) => p.id == _murdererId).isAlive = false;
+        _winner = 'Civilians Caught the Murderer!';
+        for (final p in _players) {
+          if (p.isAlive && p.id != _murdererId) p.score += 1;
+        }
         _phase = 'result';
+      } else {
+        for (final id in [firstAccuserId, accuserId]) {
+          _players.firstWhere((p) => p.id == id).isAlive = false;
+        }
+        _checkMurdererWin();
       }
     }
-    if (isLan) _syncLan();
-    setState(() {});
+    _syncLan();
+    if (mounted) setState(() {});
   }
 
   @override
@@ -171,7 +240,10 @@ class _MurderGameScreenState extends State<MurderGameScreen> {
 
     final pub = isLan && !isHost ? widget.lanSession!.publicState : null;
     final phase = pub != null ? (pub['phase']?.toString() ?? 'active') : _phase;
-    final accLeft = pub != null ? ((pub['accusationsLeft'] as num?)?.toInt() ?? 2) : _accusationsLeft;
+    final pendingAccuserId =
+        pub != null ? pub['pendingAccuserId']?.toString() : _pendingAccuserId;
+    final pendingTargetId =
+        pub != null ? pub['pendingTargetId']?.toString() : _pendingTargetId;
 
     return CupertinoPageScaffold(
       backgroundColor: LokalTheme.bg(context),
@@ -188,7 +260,8 @@ class _MurderGameScreenState extends State<MurderGameScreen> {
               },
               actions: [
                 GlassIconButton(
-                  icon: Icon(CupertinoIcons.question_circle, size: 18, color: primary),
+                  icon: Icon(CupertinoIcons.question_circle,
+                      size: 18, color: primary),
                   onPressed: () => showGameRulesSheet(context, widget.game),
                 ),
               ],
@@ -196,7 +269,15 @@ class _MurderGameScreenState extends State<MurderGameScreen> {
             Expanded(
               child: switch (phase) {
                 'reveal' => _buildReveal(primary, secondary),
-                'active' => _buildActive(primary, secondary, card, border, accLeft, pub),
+                'active' => _buildActive(
+                    primary,
+                    secondary,
+                    card,
+                    border,
+                    pub,
+                    pendingAccuserId,
+                    pendingTargetId,
+                  ),
                 _ => _buildResult(pub),
               },
             ),
@@ -208,14 +289,11 @@ class _MurderGameScreenState extends State<MurderGameScreen> {
 
   Widget _buildReveal(Color primary, Color secondary) {
     final p = _players[_revealIdx];
-    final role = p.id == _murdererId
-        ? 'MURDERER'
-        : (p.id == _detectiveId ? 'DETECTIVE' : 'CITIZEN');
-    final desc = p.id == _murdererId
-        ? 'Secretly wink at Citizens to eliminate them without the Detective catching you!'
-        : (p.id == _detectiveId
-            ? 'Watch everyone’s eyes! You have 2 accusations to catch the Murderer.'
-            : 'Make eye contact! If the Murderer winks at you, wait 2 seconds and announce you’re out.');
+    final isMurderer = p.id == _murdererId;
+    final role = isMurderer ? 'MURDERER' : 'CIVILIAN';
+    final desc = isMurderer
+        ? 'Secretly wink at a civilian. They should wait 2 seconds, then cross their arms.'
+        : 'If the Murderer winks at you, wait 2 seconds and cross your arms. To accuse, raise your arm and wait for a second civilian to join.';
 
     return PassDeviceCurtain(
       player: p,
@@ -224,19 +302,21 @@ class _MurderGameScreenState extends State<MurderGameScreen> {
       nextButtonLabel:
           _revealIdx + 1 < _players.length ? 'Hide & Pass' : 'Start Circle',
       revealedContent: Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Text(
             role,
             style: TextStyle(
               fontSize: 28,
               fontWeight: FontWeight.w700,
-              color: p.id == _murdererId
-                  ? LokalTheme.red
-                  : (p.id == _detectiveId ? LokalTheme.blue : LokalTheme.green),
+              color: isMurderer ? LokalTheme.red : LokalTheme.green,
             ),
           ),
           const SizedBox(height: 10),
-          Text(desc, textAlign: TextAlign.center, style: TextStyle(fontSize: 14.5, color: secondary)),
+          Text(desc,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 14.5, color: secondary)),
         ],
       ),
       onDone: () {
@@ -254,14 +334,27 @@ class _MurderGameScreenState extends State<MurderGameScreen> {
     Color secondary,
     Color card,
     Color border,
-    int accLeft,
     Map<String, dynamic>? pub,
+    String? pendingAccuserId,
+    String? pendingTargetId,
   ) {
     final myRole = isLan
         ? (widget.lanSession!.privateState['role']?.toString() ?? 'Citizen')
         : 'Circle Active';
     final me = _players.firstWhere((p) => p.id == widget.prefs.deviceId,
         orElse: () => _players.first);
+    final pendingAccuser = pendingAccuserId == null || pendingAccuserId.isEmpty
+        ? null
+        : _players.firstWhere(
+            (p) => p.id == pendingAccuserId,
+            orElse: () => _players.first,
+          );
+    final pendingTarget = pendingTargetId == null || pendingTargetId.isEmpty
+        ? null
+        : _players.firstWhere(
+            (p) => p.id == pendingTargetId,
+            orElse: () => _players.first,
+          );
 
     return ListView(
       padding: const EdgeInsets.all(20),
@@ -271,7 +364,8 @@ class _MurderGameScreenState extends State<MurderGameScreen> {
           decoration: BoxDecoration(
             color: card,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: widget.game.accent.withValues(alpha: 0.4)),
+            border:
+                Border.all(color: widget.game.accent.withValues(alpha: 0.4)),
           ),
           child: Column(
             children: [
@@ -285,8 +379,11 @@ class _MurderGameScreenState extends State<MurderGameScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                'Detective Accusations Left: $accLeft',
-                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: LokalTheme.orange),
+                pendingAccuser == null
+                    ? 'Accuse in pairs: two civilians point to the same suspect.'
+                    : 'Waiting for a second civilian to join ${pendingAccuser.name}’s accusation of ${pendingTarget?.name ?? 'a suspect'}.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 13.5, color: secondary),
               ),
             ],
           ),
@@ -308,14 +405,17 @@ class _MurderGameScreenState extends State<MurderGameScreen> {
             style: GlassButtonStyle.filled,
             tintColor: LokalTheme.red,
             child: const Text('I Got Winked At! (Mark Out)',
-                style: TextStyle(fontWeight: FontWeight.w600, color: LokalTheme.red)),
+                style: TextStyle(
+                    fontWeight: FontWeight.w600, color: LokalTheme.red)),
           ),
         ],
         const SizedBox(height: 18),
         Text(
-          isLan && myRole == 'Detective'
-              ? 'DETECTIVE: TAP A PLAYER TO ACCUSE'
-              : (!isLan ? 'TAP TO MARK ELIMINATED OR ACCUSE' : 'PLAYERS IN CIRCLE'),
+          isLan && myRole == 'Citizen'
+              ? 'TAP A SUSPECT TO JOIN A PAIRED ACCUSATION'
+              : (!isLan
+                  ? 'SELECT A PLAYER TO ACT AS ACCUSER'
+                  : 'PLAYERS IN CIRCLE'),
           style: TextStyle(
             fontSize: 11.5,
             fontWeight: FontWeight.w700,
@@ -346,31 +446,22 @@ class _MurderGameScreenState extends State<MurderGameScreen> {
                     color: p.isAlive ? LokalTheme.green : LokalTheme.red,
                   ),
                 ),
-                trailing: (!isLan || myRole == 'Detective') && p.isAlive
+                trailing: !isLan && p.isAlive
                     ? Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (!isLan && p.id != _detectiveId)
-                            CupertinoButton(
-                              padding: const EdgeInsets.symmetric(horizontal: 8),
-                              onPressed: () {
-                                setState(() {
-                                  p.isAlive = false;
-                                });
-                                _checkMurdererWin();
-                              },
-                              child: const Text('Out',
-                                  style: TextStyle(fontSize: 13, color: LokalTheme.orange)),
-                            ),
                           CupertinoButton(
                             padding: const EdgeInsets.symmetric(horizontal: 8),
-                            onPressed: () {
-                              if (isLan && !isHost) {
-                                widget.lanSession!.sendAction('accuse', {'targetId': p.id});
-                              } else {
-                                _handleAccusation(p.id);
-                              }
-                            },
+                            onPressed: () => _markEliminated(p.id),
+                            child: const Text('Out',
+                                style: TextStyle(
+                                    fontSize: 13, color: LokalTheme.orange)),
+                          ),
+                          CupertinoButton(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            onPressed: _pendingAccuserId == p.id
+                                ? null
+                                : () => _showAccusationPicker(p.id),
                             child: const Text('Accuse',
                                 style: TextStyle(
                                     fontSize: 13,
@@ -379,7 +470,29 @@ class _MurderGameScreenState extends State<MurderGameScreen> {
                           ),
                         ],
                       )
-                    : null,
+                    : (isLan &&
+                            myRole == 'Citizen' &&
+                            me.isAlive &&
+                            p.isAlive &&
+                            p.id != me.id &&
+                            pendingAccuserId != widget.prefs.deviceId
+                        ? CupertinoButton(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            onPressed: () {
+                              if (isHost) {
+                                _handleAccusation(widget.prefs.deviceId, p.id);
+                              } else {
+                                widget.lanSession!
+                                    .sendAction('accuse', {'targetId': p.id});
+                              }
+                            },
+                            child: const Text('Accuse',
+                                style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: LokalTheme.red)),
+                          )
+                        : null),
               ),
           ],
         ),
@@ -388,9 +501,12 @@ class _MurderGameScreenState extends State<MurderGameScreen> {
   }
 
   Widget _buildResult(Map<String, dynamic>? pub) {
-    final murId = pub != null ? pub['murdererId']?.toString() ?? '' : _murdererId;
-    final mur = _players.firstWhere((p) => p.id == murId, orElse: () => _players.first);
-    final win = pub != null ? pub['winner']?.toString() ?? 'Round Over' : _winner;
+    final murId =
+        pub != null ? pub['murdererId']?.toString() ?? '' : _murdererId;
+    final mur =
+        _players.firstWhere((p) => p.id == murId, orElse: () => _players.first);
+    final win =
+        pub != null ? pub['winner']?.toString() ?? 'Round Over' : _winner;
 
     return GameEndView(
       title: win,

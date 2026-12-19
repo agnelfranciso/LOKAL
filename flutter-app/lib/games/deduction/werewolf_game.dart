@@ -86,7 +86,8 @@ class _WerewolfGameScreenState extends State<WerewolfGameScreen> {
     if (isHost) _dealRoles();
   }
 
-  void _onClientAction(String pid, String action, Map<String, dynamic> payload) {
+  void _onClientAction(
+      String pid, String action, Map<String, dynamic> payload) {
     final role = _roles[pid];
     if (_phase == 'night' && action == 'night_pick') {
       final target = payload['targetId']?.toString();
@@ -137,7 +138,9 @@ class _WerewolfGameScreenState extends State<WerewolfGameScreen> {
       priv[p.id] = {
         'role': r.name,
         'seerResult': r == _WolfRole.seer && _seerInspectedId != null
-            ? (_roles[_seerInspectedId!] == _WolfRole.wolf ? 'WOLF' : 'INNOCENT')
+            ? (_roles[_seerInspectedId!] == _WolfRole.wolf
+                ? 'WOLF'
+                : 'INNOCENT')
             : '',
       };
     }
@@ -168,9 +171,11 @@ class _WerewolfGameScreenState extends State<WerewolfGameScreen> {
   String _roleDesc(_WolfRole r) {
     return switch (r) {
       _WolfRole.wolf => 'Eliminate a player each night and survive day votes.',
-      _WolfRole.seer => 'Inspect one player each night to learn their alignment.',
+      _WolfRole.seer =>
+        'Inspect one player each night to learn their alignment.',
       _WolfRole.doctor => 'Protect one player each night from elimination.',
-      _WolfRole.villager => 'Discuss, spot bluffs, and vote out the hidden threat.',
+      _WolfRole.villager =>
+        'Discuss, spot bluffs, and vote out the hidden threat.',
     };
   }
 
@@ -254,7 +259,8 @@ class _WerewolfGameScreenState extends State<WerewolfGameScreen> {
               },
               actions: [
                 GlassIconButton(
-                  icon: Icon(CupertinoIcons.question_circle, size: 18, color: primary),
+                  icon: Icon(CupertinoIcons.question_circle,
+                      size: 18, color: primary),
                   onPressed: () => showGameRulesSheet(context, widget.game),
                 ),
               ],
@@ -331,13 +337,16 @@ class _WerewolfGameScreenState extends State<WerewolfGameScreen> {
       nextButtonLabel:
           _revealIdx + 1 < _players.length ? 'Hide & Pass' : 'Begin Night 1',
       revealedContent: Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Text(
             _roleTitle(role).toUpperCase(),
             style: TextStyle(
               fontSize: 28,
               fontWeight: FontWeight.w700,
-              color: role == _WolfRole.wolf ? LokalTheme.red : widget.game.accent,
+              color:
+                  role == _WolfRole.wolf ? LokalTheme.red : widget.game.accent,
             ),
           ),
           const SizedBox(height: 10),
@@ -378,7 +387,8 @@ class _WerewolfGameScreenState extends State<WerewolfGameScreen> {
         orElse: () => _WolfRole.villager,
       );
       final meAlive = _players
-          .firstWhere((p) => p.id == widget.prefs.deviceId, orElse: () => _players.first)
+          .firstWhere((p) => p.id == widget.prefs.deviceId,
+              orElse: () => _players.first)
           .isAlive;
 
       return ListView(
@@ -389,22 +399,35 @@ class _WerewolfGameScreenState extends State<WerewolfGameScreen> {
             decoration: BoxDecoration(
               color: card,
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: widget.game.accent.withValues(alpha: 0.4)),
+              border:
+                  Border.all(color: widget.game.accent.withValues(alpha: 0.4)),
             ),
             child: Column(
               children: [
-                Text('NIGHT PHASE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: widget.game.accent)),
+                Text('NIGHT PHASE',
+                    style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: widget.game.accent)),
                 const SizedBox(height: 6),
                 Text(
                   'You are: ${_roleTitle(role)}${meAlive ? "" : " (Eliminated)"}',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: primary),
+                  style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: primary),
                 ),
                 const SizedBox(height: 4),
-                Text(_roleDesc(role), textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: secondary)),
+                Text(_roleDesc(role),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 13, color: secondary)),
                 if (seerRes.isNotEmpty) ...[
                   const SizedBox(height: 10),
                   Text('Inspection Result: $seerRes',
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: LokalTheme.orange)),
+                      style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: LokalTheme.orange)),
                 ],
               ],
             ),
@@ -414,8 +437,11 @@ class _WerewolfGameScreenState extends State<WerewolfGameScreen> {
             Text(
               role == _WolfRole.wolf
                   ? 'Select a victim:'
-                  : (role == _WolfRole.seer ? 'Inspect a player:' : 'Protect a player:'),
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: primary),
+                  : (role == _WolfRole.seer
+                      ? 'Inspect a player:'
+                      : 'Protect a player:'),
+              style: TextStyle(
+                  fontSize: 14, fontWeight: FontWeight.w600, color: primary),
             ),
             const SizedBox(height: 10),
             GlassGroupedSection(
@@ -426,15 +452,18 @@ class _WerewolfGameScreenState extends State<WerewolfGameScreen> {
                   GlassListTile(
                     onTap: () {
                       if (isHost) {
-                        _onClientAction(widget.prefs.deviceId, 'night_pick', {'targetId': p.id});
+                        _onClientAction(widget.prefs.deviceId, 'night_pick',
+                            {'targetId': p.id});
                         setState(() {});
                       } else {
-                        widget.lanSession!.sendAction('night_pick', {'targetId': p.id});
+                        widget.lanSession!
+                            .sendAction('night_pick', {'targetId': p.id});
                       }
                     },
                     leading: PlayerAvatar(player: p, size: 34),
                     title: Text(p.name, style: TextStyle(color: primary)),
-                    trailing: Icon(CupertinoIcons.chevron_right, size: 15, color: secondary),
+                    trailing: Icon(CupertinoIcons.chevron_right,
+                        size: 15, color: secondary),
                   ),
               ],
             ),
@@ -450,7 +479,10 @@ class _WerewolfGameScreenState extends State<WerewolfGameScreen> {
               tintColor: widget.game.accent,
               child: const Text(
                 'Wake Village (Resolve Night)',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: CupertinoColors.white),
+                style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: CupertinoColors.white),
               ),
             ),
           ],
@@ -478,12 +510,14 @@ class _WerewolfGameScreenState extends State<WerewolfGameScreen> {
           ),
           child: Column(
             children: [
-              Icon(CupertinoIcons.moon_stars_fill, size: 36, color: widget.game.accent),
+              Icon(CupertinoIcons.moon_stars_fill,
+                  size: 36, color: widget.game.accent),
               const SizedBox(height: 12),
               Text(
                 stepTitles[_nightStep],
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: primary),
+                style: TextStyle(
+                    fontSize: 18, fontWeight: FontWeight.w700, color: primary),
               ),
               if (_nightStep == 1 && _seerInspectedId != null) ...[
                 const SizedBox(height: 10),
@@ -523,7 +557,8 @@ class _WerewolfGameScreenState extends State<WerewolfGameScreen> {
                 },
                 leading: PlayerAvatar(player: p, size: 36),
                 title: Text(p.name, style: TextStyle(color: primary)),
-                trailing: Icon(CupertinoIcons.chevron_right, size: 15, color: secondary),
+                trailing: Icon(CupertinoIcons.chevron_right,
+                    size: 15, color: secondary),
               ),
           ],
         ),
@@ -544,7 +579,10 @@ class _WerewolfGameScreenState extends State<WerewolfGameScreen> {
             tintColor: widget.game.accent,
             child: Text(
               hasDoctor ? 'Next: Doctor' : 'Wake Village',
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: CupertinoColors.white),
+              style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: CupertinoColors.white),
             ),
           ),
         ],
@@ -559,7 +597,8 @@ class _WerewolfGameScreenState extends State<WerewolfGameScreen> {
     Color border,
     Map<String, dynamic>? pub,
   ) {
-    final report = pub != null ? pub['dawnReport']?.toString() ?? '' : _dawnReport;
+    final report =
+        pub != null ? pub['dawnReport']?.toString() ?? '' : _dawnReport;
     return Padding(
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -575,14 +614,19 @@ class _WerewolfGameScreenState extends State<WerewolfGameScreen> {
             ),
             child: Column(
               children: [
-                const Icon(CupertinoIcons.sun_max_fill, size: 46, color: LokalTheme.orange),
+                const Icon(CupertinoIcons.sun_max_fill,
+                    size: 46, color: LokalTheme.orange),
                 const SizedBox(height: 14),
                 Text('Dawn Breaks',
-                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: primary)),
+                    style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w700,
+                        color: primary)),
                 const SizedBox(height: 8),
                 Text(report,
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 16, height: 1.4, color: secondary)),
+                    style:
+                        TextStyle(fontSize: 16, height: 1.4, color: secondary)),
               ],
             ),
           ),
@@ -601,7 +645,10 @@ class _WerewolfGameScreenState extends State<WerewolfGameScreen> {
               tintColor: widget.game.accent,
               child: const Text(
                 'Debate & Vote Someone Out',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: CupertinoColors.white),
+                style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: CupertinoColors.white),
               ),
             ),
         ],
@@ -615,8 +662,11 @@ class _WerewolfGameScreenState extends State<WerewolfGameScreen> {
       padding: const EdgeInsets.all(20),
       children: [
         Text(
-          isHost ? 'Tap the player eliminated by group vote:' : 'Group is debating & voting…',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: primary),
+          isHost
+              ? 'Tap the player eliminated by group vote:'
+              : 'Group is debating & voting…',
+          style: TextStyle(
+              fontSize: 16, fontWeight: FontWeight.w600, color: primary),
         ),
         const SizedBox(height: 14),
         GlassGroupedSection(
@@ -629,7 +679,8 @@ class _WerewolfGameScreenState extends State<WerewolfGameScreen> {
                 leading: PlayerAvatar(player: p, size: 38),
                 title: Text(p.name, style: TextStyle(color: primary)),
                 trailing: isHost
-                    ? const Icon(CupertinoIcons.xmark_circle, color: LokalTheme.red)
+                    ? const Icon(CupertinoIcons.xmark_circle,
+                        color: LokalTheme.red)
                     : null,
               ),
           ],
@@ -646,7 +697,8 @@ class _WerewolfGameScreenState extends State<WerewolfGameScreen> {
             width: double.infinity,
             height: 48,
             shape: LokalTheme.btnShape,
-            child: Text('Skip Vote (Go to Night)', style: TextStyle(color: primary)),
+            child: Text('Skip Vote (Go to Night)',
+                style: TextStyle(color: primary)),
           ),
         ],
       ],
@@ -654,7 +706,9 @@ class _WerewolfGameScreenState extends State<WerewolfGameScreen> {
   }
 
   Widget _buildResult(Map<String, dynamic>? pub) {
-    final title = pub != null ? pub['winner']?.toString() ?? 'Game Over' : (_winner ?? 'Game Over');
+    final title = pub != null
+        ? pub['winner']?.toString() ?? 'Game Over'
+        : (_winner ?? 'Game Over');
     return GameEndView(
       title: title,
       subtitle: 'All roles revealed — play again or close room.',

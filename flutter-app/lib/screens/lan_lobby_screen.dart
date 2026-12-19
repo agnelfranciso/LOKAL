@@ -60,15 +60,15 @@ class _LanLobbyScreenState extends State<LanLobbyScreen> {
     _launchedGame = true;
     Navigator.of(context)
         .push(
-          CupertinoPageRoute(
-            builder: (_) => GameLauncher.buildLanScreen(
-              game: widget.game,
-              prefs: widget.prefs,
-              onUpdatePrefs: widget.onUpdatePrefs,
-              lanSession: widget.lanSession,
-            ),
-          ),
-        )
+      CupertinoPageRoute(
+        builder: (_) => GameLauncher.buildLanScreen(
+          game: widget.game,
+          prefs: widget.prefs,
+          onUpdatePrefs: widget.onUpdatePrefs,
+          lanSession: widget.lanSession,
+        ),
+      ),
+    )
         .then((_) {
       _launchedGame = false;
       if (mounted && !widget.lanSession.isActive) {
@@ -107,6 +107,12 @@ class _LanLobbyScreenState extends State<LanLobbyScreen> {
   }
 
   Future<void> _leaveOrClose() async {
+    if (widget.lanSession.isServer &&
+        widget.lanSession.isHost &&
+        widget.lanSession.handoffHostToNextPlayer()) {
+      if (mounted) Navigator.of(context).pop();
+      return;
+    }
     await widget.lanSession.leaveOrClose();
     if (mounted) Navigator.of(context).pop();
   }
@@ -121,347 +127,368 @@ class _LanLobbyScreenState extends State<LanLobbyScreen> {
     final isHost = s.isHost;
     final players = s.players;
     final canStart = players.length >= widget.game.minPlayers;
+    final displayCode = s.roomCode
+        .replaceAllMapped(RegExp(r'(.{4})'), (match) => '${match[1]} ')
+        .trim();
 
     return CupertinoPageScaffold(
       backgroundColor: LokalTheme.bg(context),
       child: SafeArea(
-        child: Column(
-          children: [
-            GameTopBar(
-              title: '${widget.game.title} Lobby',
-              subtitle: isHost ? 'You are the Host (Admin)' : 'Connected via LAN',
-              accent: widget.game.accent,
-              onClose: _leaveOrClose,
-              actions: [
-                GlassIconButton(
-                  icon: Icon(CupertinoIcons.question_circle,
-                      size: 18, color: primary),
-                  onPressed: () => showGameRulesSheet(context, widget.game),
-                ),
-              ],
-            ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                physics: const BouncingScrollPhysics(),
-                children: [
-                  // Room Code Hero Card
-                  Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: card,
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(
-                        color: widget.game.accent.withValues(alpha: 0.4),
-                        width: 1,
-                      ),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 900),
+            child: Column(
+              children: [
+                GameTopBar(
+                  title: '${widget.game.title} Lobby',
+                  subtitle:
+                      isHost ? 'You are the Host (Admin)' : 'Connected via LAN',
+                  accent: widget.game.accent,
+                  onClose: _leaveOrClose,
+                  actions: [
+                    GlassIconButton(
+                      icon: Icon(CupertinoIcons.question_circle,
+                          size: 18, color: primary),
+                      onPressed: () => showGameRulesSheet(context, widget.game),
                     ),
-                    child: Column(
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                  ],
+                ),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                    physics: const BouncingScrollPhysics(),
+                    children: [
+                      // Room Code Hero Card
+                      Container(
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          color: card,
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(
+                            color: widget.game.accent.withValues(alpha: 0.4),
+                            width: 1,
+                          ),
+                        ),
+                        child: Column(
                           children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: (s.isPublic ? LokalTheme.green : LokalTheme.orange)
-                                    .withValues(alpha: 0.16),
-                                borderRadius: BorderRadius.circular(999),
-                              ),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: (s.isPublic
+                                            ? LokalTheme.green
+                                            : LokalTheme.orange)
+                                        .withValues(alpha: 0.16),
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    s.isPublic
+                                        ? 'PUBLIC LAN ROOM'
+                                        : 'PRIVATE ROOM',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: s.isPublic
+                                          ? LokalTheme.green
+                                          : LokalTheme.orange,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            GestureDetector(
+                              onTap: () {
+                                Clipboard.setData(
+                                    ClipboardData(text: s.roomCode));
+                                HapticFeedback.selectionClick();
+                              },
                               child: Text(
-                                s.isPublic ? 'PUBLIC LAN ROOM' : 'PRIVATE ROOM',
+                                displayCode,
+                                textAlign: TextAlign.center,
+                                maxLines: s.roomCode.length > 4 ? 2 : 1,
                                 style: TextStyle(
-                                  fontSize: 11,
+                                  fontSize: s.roomCode.length > 4 ? 21 : 44,
                                   fontWeight: FontWeight.w700,
-                                  color: s.isPublic
-                                      ? LokalTheme.green
-                                      : LokalTheme.orange,
+                                  letterSpacing: s.roomCode.length > 4 ? 2 : 12,
+                                  color: primary,
                                 ),
                               ),
                             ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Tap code to copy · Host IP: ${s.hostIp}:${s.wsPort}',
+                              style: TextStyle(fontSize: 12, color: secondary),
+                            ),
+                            if (isHost) ...[
+                              const SizedBox(height: 14),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    'Public Room',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                      color: primary,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  GlassSwitch(
+                                    value: s.isPublic,
+                                    onChanged: (v) => s.setRoomVisibility(v),
+                                  ),
+                                ],
+                              ),
+                            ],
                           ],
                         ),
-                        const SizedBox(height: 12),
-                        GestureDetector(
-                          onTap: () {
-                            Clipboard.setData(ClipboardData(text: s.roomCode));
-                            HapticFeedback.selectionClick();
-                          },
-                          child: Text(
-                            s.roomCode,
+                      ),
+
+                      const SizedBox(height: 20),
+                      Row(
+                        children: [
+                          Text(
+                            'PLAYERS (${players.length}/${widget.game.maxPlayers})',
                             style: TextStyle(
-                              fontSize: 44,
+                              fontSize: 11.5,
                               fontWeight: FontWeight.w700,
-                              letterSpacing: 12,
-                              color: primary,
+                              letterSpacing: 0.7,
+                              color: secondary,
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 4),
+                          const Spacer(),
+                          Text(
+                            'Min ${widget.game.minPlayers}',
+                            style: TextStyle(fontSize: 12, color: secondary),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+
+                      GlassGroupedSection(
+                        surfaceStyle: GlassSurfaceStyle.solid,
+                        margin: EdgeInsets.zero,
+                        children: [
+                          for (final p in players)
+                            GlassListTile(
+                              leading: PlayerAvatar(player: p, size: 38),
+                              title: Row(
+                                children: [
+                                  Text(
+                                    p.name,
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      color: primary,
+                                    ),
+                                  ),
+                                  if (p.isHost) ...[
+                                    const SizedBox(width: 8),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 7, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: LokalTheme.blue
+                                            .withValues(alpha: 0.16),
+                                        borderRadius: BorderRadius.circular(99),
+                                      ),
+                                      child: const Text(
+                                        'HOST',
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700,
+                                          color: LokalTheme.blue,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              subtitle: Text(
+                                p.isConnected
+                                    ? 'Ready in lobby'
+                                    : 'Reconnecting…',
+                                style:
+                                    TextStyle(fontSize: 12, color: secondary),
+                              ),
+                              trailing: isHost && !p.isHost
+                                  ? CupertinoButton(
+                                      padding: EdgeInsets.zero,
+                                      minimumSize: const Size(28, 28),
+                                      onPressed: () => s.kickPlayer(p.id),
+                                      child: const Icon(
+                                        CupertinoIcons.minus_circle_fill,
+                                        size: 20,
+                                        color: LokalTheme.red,
+                                      ),
+                                    )
+                                  : null,
+                            ),
+                        ],
+                      ),
+
+                      if (isHost && widget.game.id == 'impostor') ...[
+                        const SizedBox(height: 20),
                         Text(
-                          'Tap code to copy · Host IP: ${s.hostIp}:${s.wsPort}',
-                          style: TextStyle(fontSize: 12, color: secondary),
+                          'IMPOSTOR MODE',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.7,
+                            color: secondary,
+                          ),
                         ),
-                        if (isHost) ...[
-                          const SizedBox(height: 14),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
+                        const SizedBox(height: 8),
+                        GlassSegmentedControl(
+                          segments: const [
+                            GlassSegment(label: 'Classic'),
+                            GlassSegment(label: 'Sus Mode'),
+                            GlassSegment(label: 'Timer'),
+                          ],
+                          selectedIndex: _impostorMode,
+                          onSegmentSelected: (idx) =>
+                              setState(() => _impostorMode = idx),
+                        ),
+                      ],
+
+                      if (isHost &&
+                          (widget.game.id == 'comedy_god' ||
+                              widget.game.id == 'fake_it' ||
+                              widget.game.id == 'a_or_b')) ...[
+                        const SizedBox(height: 20),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 12),
+                          decoration: BoxDecoration(
+                            color: card,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: border),
+                          ),
+                          child: Row(
                             children: [
                               Text(
-                                'Public Room',
+                                'Rounds',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  color: primary,
+                                ),
+                              ),
+                              const Spacer(),
+                              GlassStepper(
+                                value: _rounds.toDouble(),
+                                min: 3,
+                                max: 15,
+                                step: 1,
+                                onChanged: (v) =>
+                                    setState(() => _rounds = v.toInt()),
+                              ),
+                              const SizedBox(width: 10),
+                              Text(
+                                '$_rounds',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                  color: widget.game.accent,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+
+                      const SizedBox(height: 20),
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: card,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: border, width: 0.8),
+                        ),
+                        child: Text(
+                          'This room is dedicated to ${widget.game.title}. If the host leaves the lobby, the next connected player takes control. The room still depends on the original host app staying open.',
+                          style: TextStyle(
+                              fontSize: 12.5, height: 1.35, color: secondary),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 14),
+                  child: Column(
+                    children: [
+                      if (isHost)
+                        GlassButton.custom(
+                          enabled: canStart,
+                          onTap: canStart ? _startGame : () {},
+                          width: double.infinity,
+                          height: 52,
+                          shape: LokalTheme.btnShape,
+                          style: GlassButtonStyle.prominent,
+                          tintColor: canStart ? widget.game.accent : secondary,
+                          child: Text(
+                            canStart
+                                ? 'Start ${widget.game.title}'
+                                : 'Need ${widget.game.minPlayers}+ Players (${players.length}/${widget.game.minPlayers})',
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: CupertinoColors.white,
+                            ),
+                          ),
+                        )
+                      else
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          decoration: BoxDecoration(
+                            color: card,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: border),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const CupertinoActivityIndicator(radius: 8),
+                              const SizedBox(width: 10),
+                              Text(
+                                'Waiting for host to start ${widget.game.title}…',
                                 style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
                                   color: primary,
                                 ),
                               ),
-                              const SizedBox(width: 10),
-                              GlassSwitch(
-                                value: s.isPublic,
-                                onChanged: (v) => s.setRoomVisibility(v),
-                              ),
                             ],
                           ),
-                        ],
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 20),
-                  Row(
-                    children: [
-                      Text(
-                        'PLAYERS (${players.length}/${widget.game.maxPlayers})',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.7,
-                          color: secondary,
                         ),
-                      ),
-                      const Spacer(),
-                      Text(
-                        'Min ${widget.game.minPlayers}',
-                        style: TextStyle(fontSize: 12, color: secondary),
+                      const SizedBox(height: 10),
+                      GlassButton.custom(
+                        onTap: _leaveOrClose,
+                        width: double.infinity,
+                        height: 48,
+                        shape: LokalTheme.btnShape,
+                        style: GlassButtonStyle.filled,
+                        tintColor: LokalTheme.red,
+                        child: Text(
+                          isHost ? 'Transfer Host & Leave' : 'Leave Room',
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: LokalTheme.red,
+                          ),
+                        ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
-
-                  GlassGroupedSection(
-                    surfaceStyle: GlassSurfaceStyle.solid,
-                    margin: EdgeInsets.zero,
-                    children: [
-                      for (final p in players)
-                        GlassListTile(
-                          leading: PlayerAvatar(player: p, size: 38),
-                          title: Row(
-                            children: [
-                              Text(
-                                p.name,
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  color: primary,
-                                ),
-                              ),
-                              if (p.isHost) ...[
-                                const SizedBox(width: 8),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 7, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: LokalTheme.blue.withValues(alpha: 0.16),
-                                    borderRadius: BorderRadius.circular(99),
-                                  ),
-                                  child: const Text(
-                                    'HOST',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w700,
-                                      color: LokalTheme.blue,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                          subtitle: Text(
-                            p.isConnected ? 'Ready in lobby' : 'Reconnecting…',
-                            style: TextStyle(fontSize: 12, color: secondary),
-                          ),
-                          trailing: isHost && !p.isHost
-                              ? CupertinoButton(
-                                  padding: EdgeInsets.zero,
-                                  minimumSize: const Size(28, 28),
-                                  onPressed: () => s.kickPlayer(p.id),
-                                  child: const Icon(
-                                    CupertinoIcons.minus_circle_fill,
-                                    size: 20,
-                                    color: LokalTheme.red,
-                                  ),
-                                )
-                              : null,
-                        ),
-                    ],
-                  ),
-
-                  if (isHost && widget.game.id == 'impostor') ...[
-                    const SizedBox(height: 20),
-                    Text(
-                      'IMPOSTOR MODE',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.7,
-                        color: secondary,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    GlassSegmentedControl(
-                      segments: const [
-                        GlassSegment(label: 'Classic'),
-                        GlassSegment(label: 'Sus Mode'),
-                        GlassSegment(label: 'Timer'),
-                      ],
-                      selectedIndex: _impostorMode,
-                      onSegmentSelected: (idx) =>
-                          setState(() => _impostorMode = idx),
-                    ),
-                  ],
-
-                  if (isHost &&
-                      (widget.game.id == 'comedy_god' ||
-                          widget.game.id == 'fake_it' ||
-                          widget.game.id == 'a_or_b')) ...[
-                    const SizedBox(height: 20),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 12),
-                      decoration: BoxDecoration(
-                        color: card,
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: border),
-                      ),
-                      child: Row(
-                        children: [
-                          Text(
-                            'Rounds',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                              color: primary,
-                            ),
-                          ),
-                          const Spacer(),
-                          GlassStepper(
-                            value: _rounds.toDouble(),
-                            min: 3,
-                            max: 15,
-                            step: 1,
-                            onChanged: (v) => setState(() => _rounds = v.toInt()),
-                          ),
-                          const SizedBox(width: 10),
-                          Text(
-                            '$_rounds',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                              color: widget.game.accent,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-
-                  const SizedBox(height: 20),
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: card,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: border, width: 0.8),
-                    ),
-                    child: Text(
-                      'This room is dedicated to ${widget.game.title}. When the host closes this room, the session ends and players join a new code for the next game.',
-                      style: TextStyle(fontSize: 12.5, height: 1.35, color: secondary),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
-
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 6, 16, 14),
-              child: Column(
-                children: [
-                  if (isHost)
-                    GlassButton.custom(
-                      enabled: canStart,
-                      onTap: canStart ? _startGame : () {},
-                      width: double.infinity,
-                      height: 52,
-                      shape: LokalTheme.btnShape,
-                      style: GlassButtonStyle.prominent,
-                      tintColor: canStart ? widget.game.accent : secondary,
-                      child: Text(
-                        canStart
-                            ? 'Start ${widget.game.title}'
-                            : 'Need ${widget.game.minPlayers}+ Players (${players.length}/${widget.game.minPlayers})',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: CupertinoColors.white,
-                        ),
-                      ),
-                    )
-                  else
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      decoration: BoxDecoration(
-                        color: card,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: border),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const CupertinoActivityIndicator(radius: 8),
-                          const SizedBox(width: 10),
-                          Text(
-                            'Waiting for host to start ${widget.game.title}…',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: primary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  const SizedBox(height: 10),
-                  GlassButton.custom(
-                    onTap: _leaveOrClose,
-                    width: double.infinity,
-                    height: 48,
-                    shape: LokalTheme.btnShape,
-                    style: GlassButtonStyle.filled,
-                    tintColor: LokalTheme.red,
-                    child: Text(
-                      isHost ? 'Close Room' : 'Leave Room',
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: LokalTheme.red,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

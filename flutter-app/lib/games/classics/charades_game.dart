@@ -31,10 +31,9 @@ class _CharadesGameScreenState extends State<CharadesGameScreen> {
   late List<Player> _players;
   int _playerIdx = 0;
   int _round = 1;
-  final int _maxRounds = 6;
   bool _acting = false;
   bool _wordVisible = false;
-  int _secondsLeft = 45;
+  int _secondsLeft = 60;
   Timer? _timer;
   late String _word;
   bool _finished = false;
@@ -44,6 +43,8 @@ class _CharadesGameScreenState extends State<CharadesGameScreen> {
     ...ClassicsData.tiltDecks['Animals']!,
     ...ClassicsData.tiltDecks['Movies & TV']!,
   ];
+
+  int get _maxRounds => _players.length;
 
   @override
   void initState() {
@@ -66,27 +67,38 @@ class _CharadesGameScreenState extends State<CharadesGameScreen> {
     _timer?.cancel();
     _acting = true;
     _wordVisible = false;
-    _secondsLeft = 45;
+    _secondsLeft = 60;
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
-      if (_secondsLeft > 0) {
+      if (_secondsLeft > 1) {
         setState(() => _secondsLeft--);
       } else {
+        _secondsLeft = 0;
         _timer?.cancel();
         if (widget.prefs.hapticsEnabled) HapticFeedback.heavyImpact();
-        _nextTurn();
+        _endTurn();
       }
     });
     setState(() {});
   }
 
   void _gotIt() {
+    if (!_acting) return;
     if (widget.prefs.hapticsEnabled) HapticFeedback.mediumImpact();
     _players[_playerIdx].score += 1;
-    _nextTurn();
+    _wordVisible = false;
+    _pickWord();
+    setState(() {});
   }
 
-  void _nextTurn() {
+  void _skipWord() {
+    if (!_acting) return;
+    _wordVisible = false;
+    _pickWord();
+    setState(() {});
+  }
+
+  void _endTurn() {
     _timer?.cancel();
     _acting = false;
     _wordVisible = false;
@@ -120,7 +132,8 @@ class _CharadesGameScreenState extends State<CharadesGameScreen> {
               onClose: () => Navigator.of(context).pop(),
               actions: [
                 GlassIconButton(
-                  icon: Icon(CupertinoIcons.question_circle, size: 18, color: primary),
+                  icon: Icon(CupertinoIcons.question_circle,
+                      size: 18, color: primary),
                   onPressed: () => showGameRulesSheet(context, widget.game),
                 ),
               ],
@@ -129,7 +142,7 @@ class _CharadesGameScreenState extends State<CharadesGameScreen> {
               child: _finished
                   ? GameEndView(
                       title: 'Charades Curtain Call!',
-                      subtitle: 'Best silent actor wins.',
+                      subtitle: 'Each player gets one 60-second turn.',
                       accent: widget.game.accent,
                       players: _players,
                       canReplay: true,
@@ -152,19 +165,25 @@ class _CharadesGameScreenState extends State<CharadesGameScreen> {
                           PlayerAvatar(player: current, size: 58),
                           const SizedBox(height: 10),
                           Text('${current.name} is Acting!',
-                              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: primary)),
+                              style: TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w700,
+                                  color: primary)),
                           const Spacer(),
                           GestureDetector(
-                            onTap: () => setState(() => _wordVisible = !_wordVisible),
+                            onTap: () =>
+                                setState(() => _wordVisible = !_wordVisible),
                             child: Container(
                               width: double.infinity,
-                              padding: const EdgeInsets.symmetric(vertical: 42, horizontal: 24),
+                              padding: const EdgeInsets.symmetric(
+                                  vertical: 42, horizontal: 24),
                               decoration: BoxDecoration(
                                 color: card,
                                 borderRadius: BorderRadius.circular(26),
                                 border: Border.all(
                                   color: _acting
-                                      ? widget.game.accent.withValues(alpha: 0.5)
+                                      ? widget.game.accent
+                                          .withValues(alpha: 0.5)
                                       : border,
                                 ),
                               ),
@@ -188,7 +207,9 @@ class _CharadesGameScreenState extends State<CharadesGameScreen> {
                                     ),
                                     const SizedBox(height: 10),
                                     Text(
-                                      _wordVisible ? _word : 'Tap to Peek Secret Word',
+                                      _wordVisible
+                                          ? _word
+                                          : 'Tap to Peek Secret Word',
                                       textAlign: TextAlign.center,
                                       style: TextStyle(
                                         fontSize: 26,
@@ -201,7 +222,8 @@ class _CharadesGameScreenState extends State<CharadesGameScreen> {
                                       _wordVisible
                                           ? 'Tap again to hide before acting'
                                           : 'Don’t let the room see!',
-                                      style: TextStyle(fontSize: 13, color: secondary),
+                                      style: TextStyle(
+                                          fontSize: 13, color: secondary),
                                     ),
                                   ],
                                 ],
@@ -217,7 +239,7 @@ class _CharadesGameScreenState extends State<CharadesGameScreen> {
                               shape: LokalTheme.btnShape,
                               style: GlassButtonStyle.prominent,
                               tintColor: widget.game.accent,
-                              child: const Text('Start 45s Timer & Act!',
+                              child: const Text('Start 60s Round & Act!',
                                   style: TextStyle(
                                       fontSize: 16,
                                       fontWeight: FontWeight.w600,
@@ -228,14 +250,15 @@ class _CharadesGameScreenState extends State<CharadesGameScreen> {
                               children: [
                                 Expanded(
                                   child: GlassButton.custom(
-                                    onTap: _nextTurn,
+                                    onTap: _skipWord,
                                     height: 52,
                                     shape: LokalTheme.btnShape,
                                     style: GlassButtonStyle.filled,
                                     tintColor: LokalTheme.orange,
-                                    child: const Text('Pass',
+                                    child: const Text('Skip Word',
                                         style: TextStyle(
-                                            fontWeight: FontWeight.w600, color: LokalTheme.orange)),
+                                            fontWeight: FontWeight.w600,
+                                            color: LokalTheme.orange)),
                                   ),
                                 ),
                                 const SizedBox(width: 12),
@@ -246,9 +269,10 @@ class _CharadesGameScreenState extends State<CharadesGameScreen> {
                                     shape: LokalTheme.btnShape,
                                     style: GlassButtonStyle.prominent,
                                     tintColor: LokalTheme.green,
-                                    child: const Text('They Guessed It! (+1)',
+                                    child: const Text('Got It! (+1)',
                                         style: TextStyle(
-                                            fontWeight: FontWeight.w600, color: CupertinoColors.white)),
+                                            fontWeight: FontWeight.w600,
+                                            color: CupertinoColors.white)),
                                   ),
                                 ),
                               ],
