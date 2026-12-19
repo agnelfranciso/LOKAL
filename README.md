@@ -4,25 +4,23 @@
 
 # LOKAL
 
-**Free, Ad-Free, 100% Offline Pass & Play + LAN Party Gamebox**
+**32 free, ad-free Android party games.**
 
-Built with Flutter and an **iOS 27 Liquid Glass** interface.
+Play together on one phone or connect over local Wi-Fi. Built with Flutter.
 
-[![Games](https://img.shields.io/badge/Games-32-0A84FF?style=flat-square)](#game-library)
-[![Offline](https://img.shields.io/badge/Mode-100%25%20Offline%20LAN-30D158?style=flat-square)](#offline-lan-multiplayer)
-[![Ads](https://img.shields.io/badge/Ads-Zero-FF375F?style=flat-square)](#)
+[![License: MIT](https://img.shields.io/badge/License-MIT-30D158?style=flat-square)](LICENSE)
+[![Flutter](https://img.shields.io/badge/Built%20with-Flutter-02569B?style=flat-square&logo=flutter&logoColor=white)](https://flutter.dev)
+[![Latest release](https://img.shields.io/github/v/release/agnelfranciso/LOKAL?style=flat-square)](https://github.com/agnelfranciso/LOKAL/releases)
 
 </div>
 
 ---
 
-## Overview
+## What is LOKAL?
 
-**LOKAL** brings 32 party, social deduction, game-night, and date-night games into one minimal, distraction-free app. Play with friends by passing a single phone around (**Pass & Play**) or connect multiple devices on the same Wi-Fi network (**Offline LAN**).
+LOKAL puts social deduction, party, game-night, and date-night games in one Android app. Start a **Pass & Play** round on one phone, or host a **LAN room** for friends on the same Wi-Fi network. Gameplay runs locally: no game accounts, ads, or online game servers are required.
 
-- **Offline gameplay:** No cloud game servers, accounts, or ads. The full app can check GitHub Releases once daily for a newer stable version.
-- **Responsive Liquid Glass UI:** Adapts cleanly across phones (2 columns), foldables/tablets (3–4 columns), with automatic frame-timing performance scaling.
-- **Custom Game Icons & Haptics:** Every game has its own custom-drawn vector badge and calibrated haptic feedback.
+The app includes a responsive Liquid Glass interface, custom game icons, haptic feedback, built-in rules, and adjustable player setup. An optional release check uses GitHub when a network connection is available.
 
 ---
 
@@ -37,41 +35,66 @@ Built with Flutter and an **iOS 27 Liquid Glass** interface.
 
 ---
 
-## Offline LAN Multiplayer
+## Play modes
 
-- **In-Game Hosting:** Hosting is built directly into every multiplayer-capable game (no separate Host menu).
-- **Public or Private Rooms:** Public rooms use a short discoverable code; private rooms use a high-entropy key and are not exposed through discovery or the room-info endpoint.
-- **Single-Game Room Lifecycle:** Each room is dedicated to one game. Hosts can **Replay** or **Close Room**; switching games requires joining a new room code.
-- **Network Guard:** Prevents hosting/joining on Mobile Data alone and warns when on a Personal Hotspot (with a direct Host IP fallback).
+### Pass & Play
+
+Choose a supported game, add players, and pass one device between turns. Game setup and instructions are included in the app.
+
+### Offline LAN
+
+Host or join a room on the same Wi-Fi network. Public rooms can be discovered with a short code; private rooms use a high-entropy key and stay out of room discovery. Rooms are dedicated to one game, with replay and close-room controls for the host. LOKAL warns when a network is unsuitable for local play, such as mobile data without Wi-Fi.
 
 ---
 
 ## Custom Word Lists (`CUSTOM.md`)
 
-Unlock **Developer Options** by tapping **LOKAL** 7 times in **Settings → About LOKAL**. Use **Developer Insights** for build/device details, prompt inventory, LAN state, configuration, and local self-checks; **Copy Report** omits IDs, room codes, addresses, names, and prompt text. **Import Custom JSON** remains available for custom lists.
+Unlock **Developer Options** by tapping **LOKAL** seven times in **Settings → About LOKAL**. **Developer Insights** shows build and device details, game and prompt inventory, LAN state, configuration, and local self-checks. **Copy Report** filters identifiers, room codes, addresses, names, and prompt text. Custom word lists can also be imported as JSON.
 
 See **[CUSTOM.md](https://github.com/agnelfranciso/LOKAL/blob/master/CUSTOM.md)** for the Master JSON schema and per-game formats.
 
 ---
 
-## Build & Run
+## Build from source
 
 ```bash
-cd flutter-app
+cd flutter-app # use flutter-app-lite for the Lite variant
 flutter pub get
 flutter test
 flutter build apk --debug
 ```
 
-## License and F-Droid preparation
+For ABI-specific release builds:
 
-LOKAL source code is available under the MIT License in [LICENSE](LICENSE).
-The main app bundles SF Pro fonts as part of its visual identity; confirm their
-redistribution terms before any F-Droid submission. Release builds are no
-longer signed with Android debug keys. F-Droid builds must disable the GitHub
-Releases update check with
-`--dart-define=FDROID_BUILD=true`. This change creates no F-Droid submission or
-GitHub release.
+```bash
+flutter build apk --release --split-per-abi
+```
+
+The Lite app also needs its release version passed at build time:
+
+```bash
+cd flutter-app-lite
+flutter build apk --release --split-per-abi --dart-define=LOKAL_VERSION=1.0.2
+```
+
+## Signing Android releases
+
+Release builds must be signed with a persistent release key; debug signing is not used as a fallback. Keep the keystore and signing properties outside version control. The Android Gradle configuration accepts ignored `android/key.properties` files or these environment variables:
+
+```text
+LOKAL_RELEASE_STORE_FILE
+LOKAL_RELEASE_STORE_PASSWORD
+LOKAL_RELEASE_KEY_ALIAS
+LOKAL_RELEASE_KEY_PASSWORD
+```
+
+Use the same signing key for Main and Lite, back it up securely, and verify every APK with `apksigner verify` before publishing. Never publish unsigned APKs as installable releases.
+
+## F-Droid
+
+No F-Droid release has been published. F-Droid builds must disable the GitHub
+Releases update check with `--dart-define=FDROID_BUILD=true`. The Main app
+bundles SF Pro fonts; review their redistribution terms before any submission.
 
 ```bash
 cd flutter-app
@@ -80,23 +103,14 @@ flutter build apk --release --dart-define=FDROID_BUILD=true
 
 ## Android releases
 
-Stable GitHub release tags use `vMAJOR.MINOR.PATCH` (for example, `v1.0.1`).
-The main and Lite apps check the latest stable release and ignore drafts and
-pre-releases; Lite copies the release link to the clipboard. Attach
-ABI-specific APKs for both apps; use names such as
-`LOKAL-v1.0.1-arm64-v8a.apk` and
-`LOKAL-Lite-v1.0.1-arm64-v8a.apk`. Lite has its own Android application ID so
-both variants can be installed together.
+Stable releases use `vMAJOR.MINOR.PATCH` tags. The apps check GitHub for newer
+stable releases and ignore drafts and pre-releases. Lite has its own Android
+application ID, so both variants can be installed together.
 
-Release APKs use a persistent signing key. Generate a keystore outside the
-repository, then create `flutter-app/android/key.properties` and
-`flutter-app-lite/android/key.properties` with `storeFile`, `storePassword`,
-`keyAlias`, and `keyPassword`. These files are ignored by Git. Alternatively,
-set `LOKAL_RELEASE_STORE_FILE`, `LOKAL_RELEASE_STORE_PASSWORD`,
-`LOKAL_RELEASE_KEY_ALIAS`, and `LOKAL_RELEASE_KEY_PASSWORD` in the build
-environment. Keep the keystore backed up securely; losing it prevents signing
-future updates for these package IDs. With signing configured, build each
-variant with `flutter build apk --release --split-per-abi`. Pass
-`--dart-define=LOKAL_VERSION=1.0.1` when building Lite so its update check uses
-the release version. Never publish an APK unless signature verification
-succeeds.
+The current `v1.0.1` release assets are unsigned and cannot be installed as
+normal release builds. A signed replacement will be published after the
+release key is configured and every ABI package passes signature verification.
+
+## License
+
+LOKAL is free and open source under the [MIT License](LICENSE).
