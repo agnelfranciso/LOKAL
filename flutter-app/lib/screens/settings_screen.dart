@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import '../models/app_prefs.dart';
 import '../models/game_catalog.dart';
@@ -134,11 +135,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     const SizedBox(height: 12),
                     GlassButton.custom(
                       onTap: () {
+                        const url =
+                            'https://github.com/agnelfranciso/LOKAL/blob/master/CUSTOM.md';
+                        Clipboard.setData(const ClipboardData(text: url));
                         showGlassConfirmationDialog(
                           context: sheetCtx,
-                          title: 'CUSTOM.md Format',
+                          title: 'CUSTOM.md Guide',
                           message:
-                              '{\n  "version": 1,\n  "games": {\n    "impostor": ["Word | Sus | Hint"],\n    "hot_bomb": ["Category"]\n  }\n}\n\nSee CUSTOM.md in the GitHub repo for all game formats.',
+                              'Copied repo guide link to clipboard:\n$url\n\nFormat:\n{\n  "version": 1,\n  "games": {\n    "impostor": ["Word | Sus | Hint"]\n  }\n}',
                           showCancelButton: false,
                           actions: [
                             GlassConfirmationDialogAction(
@@ -155,7 +159,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       style: GlassButtonStyle.filled,
                       tintColor: LokalTheme.blue,
                       child: const Text(
-                        'View CUSTOM.md Guide',
+                        'Copy & View CUSTOM.md Link',
                         style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
