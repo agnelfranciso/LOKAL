@@ -1,0 +1,32 @@
+name: lokal
+description: LOKAL — Free offline LAN & pass-and-play party game suite with iOS 27 Liquid Glass UI.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.5.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  liquid_glass_widgets: ^1.30.0
+  shared_preferences: ^2.3.5
+  sensors_plus: ^6.1.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: false
+  assets:
+    - assets/images/lokal_logo.png
+  fonts:
+    - family: SFPro
+      fonts:
+        - asset: assets/fonts/sf_regular.ttf
+          weight: 400
+        - asset: assets/fonts/sf_bold.ttf
+          weight: 700

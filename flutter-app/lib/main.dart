@@ -1,0 +1,176 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'models/app_prefs.dart';
+import 'screens/home_games_screen.dart';
+import 'screens/join_screen.dart';
+import 'screens/onboarding_screen.dart';
+import 'screens/settings_screen.dart';
+import 'services/haptics_service.dart';
+import 'services/lan_session.dart';
+import 'theme/lokal_theme.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await LiquidGlassWidgets.initialize();
+  final sp = await SharedPreferences.getInstance();
+  final store = PrefsStore(sp);
+  runApp(LokalApp(store: store));
+}
+
+class LokalApp extends StatefulWidget {
+  final PrefsStore store;
+
+  const LokalApp({super.key, required this.store});
+
+  @override
+  State<LokalApp> createState() => _LokalAppState();
+}
+
+class _LokalAppState extends State<LokalApp> {
+  late UserPrefs _prefs;
+  final LanSession _lanSession = LanSession();
+
+  int _slowFrameStreak = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _prefs = widget.store.load();
+    HapticsService.enabled = _prefs.hapticsEnabled;
+    SchedulerBinding.instance.addTimingsCallback(_onFrameTimings);
+  }
+
+  void _onFrameTimings(List<FrameTiming> timings) {
+    if (!mounted || _prefs.reduceMotion) return;
+    for (final t in timings) {
+      if (t.totalSpan.inMilliseconds > 28) {
+        _slowFrameStreak++;
+        if (_slowFrameStreak >= 4) {
+          _slowFrameStreak = 0;
+          _updatePrefs(_prefs.copyWith(reduceMotion: true));
+          break;
+        }
+      } else {
+        _slowFrameStreak = 0;
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _lanSession.leaveOrClose();
+    _lanSession.dispose();
+    super.dispose();
+  }
+
+  Future<void> _updatePrefs(UserPrefs next) async {
+    setState(() => _prefs = next);
+    await widget.store.save(next);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final brightness = _prefs.isDark ? Brightness.dark : Brightness.light;
+    final scaffoldBg =
+        _prefs.isDark ? const Color(0xFF000000) : const Color(0xFFF2F2F7);
+
+    return CupertinoApp(
+      title: 'LOKAL',
+      debugShowCheckedModeBanner: false,
+      theme: CupertinoThemeData(
+        brightness: brightness,
+        primaryColor: LokalTheme.blue,
+        scaffoldBackgroundColor: scaffoldBg,
+        textTheme: const CupertinoTextThemeData(
+          textStyle: TextStyle(fontFamily: 'SFPro'),
+        ),
+      ),
+      builder: (context, child) => LiquidGlassWidgets.wrap(
+        child: child ?? const SizedBox.shrink(),
+      ),
+      home: _prefs.onboardingDone
+          ? MainShell(
+              prefs: _prefs,
+              onUpdatePrefs: _updatePrefs,
+              lanSession: _lanSession,
+            )
+          : OnboardingScreen(
+              prefs: _prefs,
+              onComplete: _updatePrefs,
+            ),
+    );
+  }
+}
+
+class MainShell extends StatefulWidget {
+  final UserPrefs prefs;
+  final ValueChanged<UserPrefs> onUpdatePrefs;
+  final LanSession lanSession;
+
+  const MainShell({
+    super.key,
+    required this.prefs,
+    required this.onUpdatePrefs,
+    required this.lanSession,
+  });
+
+  @override
+  State<MainShell> createState() => _MainShellState();
+}
+
+class _MainShellState extends State<MainShell> {
+  int _tabIndex = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    const titles = ['LOKAL', 'Join LAN', 'Settings'];
+
+    return GlassScaffold(
+      appBar: GlassAppBar(
+        title: Text(titles[_tabIndex]),
+      ),
+      bottomBar: GlassTabBar.bottom(
+        selectedIndex: _tabIndex,
+        onTabSelected: (idx) => setState(() => _tabIndex = idx),
+        tabs: const [
+          GlassTab(
+            icon: Icon(CupertinoIcons.game_controller),
+            activeIcon: Icon(CupertinoIcons.game_controller_solid),
+            label: 'Games',
+          ),
+          GlassTab(
+            icon: Icon(CupertinoIcons.wifi),
+            activeIcon: Icon(CupertinoIcons.wifi),
+            label: 'Join',
+          ),
+          GlassTab(
+            icon: Icon(CupertinoIcons.gear),
+            activeIcon: Icon(CupertinoIcons.gear_solid),
+            label: 'Settings',
+          ),
+        ],
+      ),
+      body: IndexedStack(
+        index: _tabIndex,
+        children: [
+          HomeGamesScreen(
+            prefs: widget.prefs,
+            onUpdatePrefs: widget.onUpdatePrefs,
+            lanSession: widget.lanSession,
+          ),
+          JoinScreen(
+            prefs: widget.prefs,
+            onUpdatePrefs: widget.onUpdatePrefs,
+            lanSession: widget.lanSession,
+          ),
+          SettingsScreen(
+            prefs: widget.prefs,
+            onUpdatePrefs: widget.onUpdatePrefs,
+          ),
+        ],
+      ),
+    );
+  }
+}

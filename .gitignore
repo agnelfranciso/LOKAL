@@ -1,0 +1,13 @@
+# Flutter / Dart build artifacts
+flutter-app/build/
+flutter-app/.dart_tool/
+flutter-app/.flutter-plugins
+flutter-app/.flutter-plugins-dependencies
+flutter-app/.packages
+flutter-app/android/.gradle/
+flutter-app/android/local.properties
+flutter-app/ios/Flutter/ephemeral/
+flutter-app/windows/flutter/ephemeral/
+.idea/
+*.iml
+.DS_Store
