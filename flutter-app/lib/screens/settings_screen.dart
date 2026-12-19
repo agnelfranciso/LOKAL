@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
@@ -60,7 +61,112 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  void _openImportCustomJson(BuildContext context) {
+  void _openBugReportSheet(BuildContext context) {
+    final descCtrl = TextEditingController();
+    var categoryIdx = 0;
+    const cats = ['Crash / Error', 'LAN / Hotspot', 'Game / UI', 'Other'];
+
+    GlassModalSheet.show(
+      context: context,
+      surfaceStyle: GlassSurfaceStyle.solid,
+      initialState: GlassSheetState.half,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (sheetCtx, setSheet) {
+            final primary = LokalTheme.primaryText(sheetCtx);
+            final secondary = LokalTheme.secondaryText(sheetCtx);
+            final chip = LokalTheme.chip(sheetCtx);
+
+            return InheritedGlassSurfaceStyle(
+              surfaceStyle: GlassSurfaceStyle.solid,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Report a Bug on GitHub',
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
+                              color: primary,
+                            ),
+                          ),
+                        ),
+                        GlassIconButton(
+                          icon: const Icon(CupertinoIcons.xmark, size: 17),
+                          onPressed: () => Navigator.of(sheetCtx).pop(),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Generates a pre-filled GitHub Issue link with your OS & settings.',
+                      style: TextStyle(fontSize: 13, color: secondary),
+                    ),
+                    const SizedBox(height: 14),
+                    GlassSegmentedControl(
+                      segments: [
+                        for (final c in cats) GlassSegment(label: c.split(' ').first),
+                      ],
+                      selectedIndex: categoryIdx,
+                      onSegmentSelected: (i) =>
+                          setSheet(() => categoryIdx = i),
+                    ),
+                    const SizedBox(height: 14),
+                    CupertinoTextField(
+                      controller: descCtrl,
+                      maxLines: 4,
+                      placeholder: 'What happened? (optional)',
+                      placeholderStyle: TextStyle(color: secondary),
+                      style: TextStyle(color: primary, fontSize: 14),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: chip,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    GlassButton.custom(
+                      onTap: () {
+                        final title = Uri.encodeComponent(
+                            '[${cats[categoryIdx]}]: ${descCtrl.text.trim().isEmpty ? "Bug report from mobile" : descCtrl.text.trim()}');
+                        final body = Uri.encodeComponent(
+                          '### Device\n- OS: ${Platform.operatingSystem} (${Platform.operatingSystemVersion})\n- Family Safe: ${prefs.familySafe}\n- Default LAN Public: ${prefs.defaultLanPublic}\n\n### Details\n${descCtrl.text.trim()}\n',
+                        );
+                        final url =
+                            'https://github.com/agnelfranciso/LOKAL/issues/new?template=bug_report.md&title=$title&body=$body';
+                        Clipboard.setData(ClipboardData(text: url));
+                        Navigator.of(sheetCtx).pop();
+                        GlassToast.show(context,
+                            message:
+                                'Pre-filled GitHub link copied! Paste in browser.');
+                      },
+                      width: double.infinity,
+                      height: 50,
+                      shape: LokalTheme.btnShape,
+                      style: GlassButtonStyle.prominent,
+                      tintColor: LokalTheme.blue,
+                      child: const Text(
+                        'Copy Pre-Filled GitHub Link',
+                        style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: CupertinoColors.white),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
     final jsonCtrl = TextEditingController();
     String? errorMsg;
 
@@ -1025,31 +1131,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         style: TextStyle(color: secondary)),
                   ),
                   GlassListTile(
-                    onTap: () {
-                      const url =
-                          'https://github.com/agnelfranciso/LOKAL/issues/new?template=bug_report.md';
-                      Clipboard.setData(const ClipboardData(text: url));
-                      showGlassConfirmationDialog(
-                        context: context,
-                        title: 'Report Bug on GitHub',
-                        message:
-                            'GitHub issue link copied to clipboard:\n$url\n\nPaste it in your browser to submit a bug report.',
-                        showCancelButton: false,
-                        actions: [
-                          GlassConfirmationDialogAction(
-                            label: 'Understood',
-                            isPrimary: true,
-                            onPressed: () {},
-                          ),
-                        ],
-                      );
-                    },
+                    onTap: () => _openBugReportSheet(context),
                     leading: const Icon(CupertinoIcons.ant_fill,
                         size: 18, color: LokalTheme.orange),
                     title: Text('Report a Bug on GitHub',
                         style: TextStyle(color: primary)),
                     subtitle: Text(
-                      'Copies GitHub issue template link',
+                      'Pre-filled mobile issue link',
                       style: TextStyle(fontSize: 12, color: secondary),
                     ),
                     trailing: Icon(CupertinoIcons.chevron_right,
