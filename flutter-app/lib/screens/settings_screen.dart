@@ -1136,19 +1136,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         size: 15, color: secondary),
                   ),
                   GlassListTile(
-                    onTap: () => _openBugReportSheet(context),
-                    leading: const Icon(CupertinoIcons.ant_fill,
-                        size: 18, color: LokalTheme.orange),
-                    title: Text('Report a Bug on GitHub',
-                        style: TextStyle(color: primary)),
-                    subtitle: Text(
-                      'Pre-filled mobile issue link',
-                      style: TextStyle(fontSize: 12, color: secondary),
-                    ),
-                    trailing: Icon(CupertinoIcons.chevron_right,
-                        size: 15, color: secondary),
-                  ),
-                  GlassListTile(
                     leading: Icon(CupertinoIcons.tag_fill,
                         size: 18, color: secondary),
                     title: Text('Version', style: TextStyle(color: primary)),
