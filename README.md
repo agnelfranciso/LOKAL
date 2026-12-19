@@ -49,7 +49,7 @@ Host or join a room on the same Wi-Fi network. Public rooms can be discovered wi
 
 ## Download
 
-The current release is [LOKAL v1.0.2](https://github.com/agnelfranciso/LOKAL/releases/tag/v1.0.2). It includes installable, debug-signed APKs for Main and Lite on `arm64-v8a`, `armeabi-v7a`, and `x86_64`, with a SHA-256 manifest.
+The current release is [LOKAL v1.0.3](https://github.com/agnelfranciso/LOKAL/releases/tag/v1.0.3). It includes installable, debug-signed APKs for Main and Lite on `arm64-v8a`, `armeabi-v7a`, and `x86_64`, with a SHA-256 manifest.
 
 These are Flutter debug builds for testing and direct installation, not production-optimized release builds. Choose the APK for your device architecture. Android requires the signing certificate to match when updating an existing install; switching certificates may require uninstalling the old app and will remove its local data.
 
@@ -82,7 +82,7 @@ The Lite app also needs its release version passed at build time:
 
 ```bash
 cd flutter-app-lite
-flutter build apk --release --split-per-abi --dart-define=LOKAL_VERSION=1.0.2
+flutter build apk --release --split-per-abi --dart-define=LOKAL_VERSION=1.0.3
 ```
 
 ## Signing Android releases
@@ -115,7 +115,7 @@ Stable releases use `vMAJOR.MINOR.PATCH` tags. The apps check GitHub for newer
 stable releases and ignore drafts and pre-releases. Lite has its own Android
 application ID, so both variants can be installed together.
 
-The current `v1.0.2` assets are debug-signed and installable for testing. They
+The current `v1.0.3` assets are debug-signed and installable for testing. They
 are not production release builds. Every APK in the release passed
 `apksigner verify`; `SHA256SUMS.txt` contains the downloadable assets' hashes.
 

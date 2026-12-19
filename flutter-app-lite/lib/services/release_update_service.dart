@@ -26,7 +26,7 @@ class ReleaseUpdateService {
   );
   static const currentVersion = String.fromEnvironment(
     'LOKAL_VERSION',
-    defaultValue: '1.0.1',
+    defaultValue: '1.0.3',
   );
   static const _lastCheckedKey = 'release_update_last_checked_ms';
   static const _checkInterval = Duration(days: 1);
