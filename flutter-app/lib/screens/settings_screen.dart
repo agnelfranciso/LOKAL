@@ -167,6 +167,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       },
     );
   }
+
+  void _openImportCustomJson(BuildContext context) {
     final jsonCtrl = TextEditingController();
     String? errorMsg;
 
