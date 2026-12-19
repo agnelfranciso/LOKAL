@@ -1,9 +1,9 @@
 import 'dart:ui';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'models/app_prefs.dart';
 import 'screens/home_games_screen.dart';
 import 'screens/join_screen.dart';
@@ -65,12 +65,16 @@ Future<void> main() async {
                     padding: const EdgeInsets.symmetric(
                         horizontal: 18, vertical: 10),
                     onPressed: () {
-                      final report =
-                          '### Error\n```\n${details.exceptionAsString()}\n```\n\nReport at: https://github.com/agnelfranciso/LOKAL/issues/new?template=bug_report.md';
-                      Clipboard.setData(ClipboardData(text: report));
+                      final body = Uri.encodeComponent(
+                        '### Error\n```\n${details.exceptionAsString()}\n```\n',
+                      );
+                      final uri = Uri.parse(
+                        'https://github.com/agnelfranciso/LOKAL/issues/new?template=bug_report.md&body=$body',
+                      );
+                      launchUrl(uri, mode: LaunchMode.externalApplication);
                     },
                     child: const Text(
-                      'Copy Report for GitHub',
+                      'Report Bug in Browser',
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
