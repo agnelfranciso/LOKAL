@@ -47,6 +47,14 @@ Host or join a room on the same Wi-Fi network. Public rooms can be discovered wi
 
 ---
 
+## Download
+
+The current release is [LOKAL v1.0.2](https://github.com/agnelfranciso/LOKAL/releases/tag/v1.0.2). It includes installable, debug-signed APKs for Main and Lite on `arm64-v8a`, `armeabi-v7a`, and `x86_64`, with a SHA-256 manifest.
+
+These are Flutter debug builds for testing and direct installation, not production-optimized release builds. Choose the APK for your device architecture. Android requires the signing certificate to match when updating an existing install; switching certificates may require uninstalling the old app and will remove its local data.
+
+---
+
 ## Custom Word Lists (`CUSTOM.md`)
 
 Unlock **Developer Options** by tapping **LOKAL** seven times in **Settings → About LOKAL**. **Developer Insights** shows build and device details, game and prompt inventory, LAN state, configuration, and local self-checks. **Copy Report** filters identifiers, room codes, addresses, names, and prompt text. Custom word lists can also be imported as JSON.
@@ -107,9 +115,9 @@ Stable releases use `vMAJOR.MINOR.PATCH` tags. The apps check GitHub for newer
 stable releases and ignore drafts and pre-releases. Lite has its own Android
 application ID, so both variants can be installed together.
 
-The current `v1.0.1` release assets are unsigned and cannot be installed as
-normal release builds. A signed replacement will be published after the
-release key is configured and every ABI package passes signature verification.
+The current `v1.0.2` assets are debug-signed and installable for testing. They
+are not production release builds. Every APK in the release passed
+`apksigner verify`; `SHA256SUMS.txt` contains the downloadable assets' hashes.
 
 ## License
 
