@@ -1,18 +1,29 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-val releaseSigning = listOf(
-    "LOKAL_RELEASE_STORE_FILE",
-    "LOKAL_RELEASE_STORE_PASSWORD",
-    "LOKAL_RELEASE_KEY_ALIAS",
-    "LOKAL_RELEASE_KEY_PASSWORD",
-).associateWith { System.getenv(it) }
+val localSigningProperties = Properties().apply {
+    val propertiesFile = rootProject.file("key.properties")
+    if (propertiesFile.isFile) {
+        propertiesFile.inputStream().use { load(it) }
+    }
+}
+fun signingValue(environmentName: String, propertyName: String): String? =
+    System.getenv(environmentName)?.takeIf { it.isNotBlank() }
+        ?: localSigningProperties.getProperty(propertyName)?.takeIf { it.isNotBlank() }
+val releaseSigning = mapOf(
+    "storeFile" to signingValue("LOKAL_RELEASE_STORE_FILE", "storeFile"),
+    "storePassword" to signingValue("LOKAL_RELEASE_STORE_PASSWORD", "storePassword"),
+    "keyAlias" to signingValue("LOKAL_RELEASE_KEY_ALIAS", "keyAlias"),
+    "keyPassword" to signingValue("LOKAL_RELEASE_KEY_PASSWORD", "keyPassword"),
+)
 val hasReleaseSigning = releaseSigning.values.all { !it.isNullOrBlank() }
 if (releaseSigning.values.any { it != null } && !hasReleaseSigning) {
-    throw GradleException("Set all LOKAL_RELEASE_* environment variables to sign release builds.")
+    throw GradleException("Configure all release signing values in key.properties or LOKAL_RELEASE_* environment variables.")
 }
 
 android {
@@ -43,10 +54,10 @@ android {
     if (hasReleaseSigning) {
         signingConfigs {
             create("release") {
-                storeFile = file(requireNotNull(releaseSigning["LOKAL_RELEASE_STORE_FILE"]))
-                storePassword = requireNotNull(releaseSigning["LOKAL_RELEASE_STORE_PASSWORD"])
-                keyAlias = requireNotNull(releaseSigning["LOKAL_RELEASE_KEY_ALIAS"])
-                keyPassword = requireNotNull(releaseSigning["LOKAL_RELEASE_KEY_PASSWORD"])
+                storeFile = file(requireNotNull(releaseSigning["storeFile"]))
+                storePassword = requireNotNull(releaseSigning["storePassword"])
+                keyAlias = requireNotNull(releaseSigning["keyAlias"])
+                keyPassword = requireNotNull(releaseSigning["keyPassword"])
             }
         }
     }

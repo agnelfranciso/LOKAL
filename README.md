@@ -88,12 +88,15 @@ ABI-specific APKs for both apps; use names such as
 `LOKAL-Lite-v1.0.1-arm64-v8a.apk`. Lite has its own Android application ID so
 both variants can be installed together.
 
-Release APKs are signed only when all four environment variables are set:
-`LOKAL_RELEASE_STORE_FILE`, `LOKAL_RELEASE_STORE_PASSWORD`,
-`LOKAL_RELEASE_KEY_ALIAS`, and `LOKAL_RELEASE_KEY_PASSWORD`. Keep the keystore
-and passwords outside the repository and preserve the keystore for future
-updates. With those variables configured, build each variant with
-`flutter build apk --release --split-per-abi`. Pass
+Release APKs use a persistent signing key. Generate a keystore outside the
+repository, then create `flutter-app/android/key.properties` and
+`flutter-app-lite/android/key.properties` with `storeFile`, `storePassword`,
+`keyAlias`, and `keyPassword`. These files are ignored by Git. Alternatively,
+set `LOKAL_RELEASE_STORE_FILE`, `LOKAL_RELEASE_STORE_PASSWORD`,
+`LOKAL_RELEASE_KEY_ALIAS`, and `LOKAL_RELEASE_KEY_PASSWORD` in the build
+environment. Keep the keystore backed up securely; losing it prevents signing
+future updates for these package IDs. With signing configured, build each
+variant with `flutter build apk --release --split-per-abi`. Pass
 `--dart-define=LOKAL_VERSION=1.0.1` when building Lite so its update check uses
 the release version. Never publish an APK unless signature verification
 succeeds.
