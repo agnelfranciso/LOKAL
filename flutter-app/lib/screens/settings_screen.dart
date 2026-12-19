@@ -1025,6 +1025,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         style: TextStyle(color: secondary)),
                   ),
                   GlassListTile(
+                    onTap: () {
+                      const url =
+                          'https://github.com/agnelfranciso/LOKAL/issues/new?template=bug_report.md';
+                      Clipboard.setData(const ClipboardData(text: url));
+                      showGlassConfirmationDialog(
+                        context: context,
+                        title: 'Report Bug on GitHub',
+                        message:
+                            'GitHub issue link copied to clipboard:\n$url\n\nPaste it in your browser to submit a bug report.',
+                        showCancelButton: false,
+                        actions: [
+                          GlassConfirmationDialogAction(
+                            label: 'Understood',
+                            isPrimary: true,
+                            onPressed: () {},
+                          ),
+                        ],
+                      );
+                    },
+                    leading: const Icon(CupertinoIcons.ant_fill,
+                        size: 18, color: LokalTheme.orange),
+                    title: Text('Report a Bug on GitHub',
+                        style: TextStyle(color: primary)),
+                    subtitle: Text(
+                      'Copies GitHub issue template link',
+                      style: TextStyle(fontSize: 12, color: secondary),
+                    ),
+                    trailing: Icon(CupertinoIcons.chevron_right,
+                        size: 15, color: secondary),
+                  ),
+                  GlassListTile(
                     leading: Icon(CupertinoIcons.tag_fill,
                         size: 18, color: secondary),
                     title: Text('Version', style: TextStyle(color: primary)),

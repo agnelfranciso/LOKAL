@@ -1,5 +1,7 @@
+import 'dart:ui';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'models/app_prefs.dart';
@@ -13,6 +15,75 @@ import 'theme/lokal_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    return true;
+  };
+  ErrorWidget.builder = (details) => CupertinoPageScaffold(
+        backgroundColor: const Color(0xFF0A0A0C),
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: const Color(0xFF161618),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: const Color(0xFF28282C)),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(CupertinoIcons.exclamationmark_triangle_fill,
+                      size: 34, color: LokalTheme.orange),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Something went wrong',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: CupertinoColors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    details.exceptionAsString(),
+                    maxLines: 4,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: Color(0xFF98989F),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  CupertinoButton(
+                    color: LokalTheme.blue,
+                    borderRadius: BorderRadius.circular(14),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 18, vertical: 10),
+                    onPressed: () {
+                      final report =
+                          '### Error\n```\n${details.exceptionAsString()}\n```\n\nReport at: https://github.com/agnelfranciso/LOKAL/issues/new?template=bug_report.md';
+                      Clipboard.setData(ClipboardData(text: report));
+                    },
+                    child: const Text(
+                      'Copy Report for GitHub',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: CupertinoColors.white,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
   await LiquidGlassWidgets.initialize();
   final sp = await SharedPreferences.getInstance();
   final store = PrefsStore(sp);
