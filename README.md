@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="flutter-app/assets/images/lokal_logo.png" alt="LOKAL Logo" width="112" />
+
 # LOKAL
 
 **Free, Ad-Free, 100% Offline Pass & Play + LAN Party Gamebox**
