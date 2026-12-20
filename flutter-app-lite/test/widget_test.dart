@@ -34,10 +34,10 @@ void main() {
     expect(ClassicsData.whoAmI.toSet().length, ClassicsData.whoAmI.length);
   });
 
-  test('GameCatalog contains all 41 games with unique IDs', () {
-    expect(GameCatalog.all.length, 41);
+  test('GameCatalog contains all 47 games with unique IDs', () {
+    expect(GameCatalog.all.length, 47);
     final ids = GameCatalog.all.map((g) => g.id).toSet();
-    expect(ids.length, 41);
+    expect(ids.length, 47);
   });
 
   test('Sequential and private-turn games do not offer redundant LAN hosting',

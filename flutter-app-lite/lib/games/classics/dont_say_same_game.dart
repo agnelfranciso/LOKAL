@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import '../../widgets/lite_glass_compat.dart';
+import '../../data/shared_prompts.dart';
 import '../../models/app_prefs.dart';
 import '../../models/game_catalog.dart';
 import '../../models/player.dart';
@@ -38,21 +39,6 @@ class _DontSaySameGameScreenState extends State<DontSaySameGameScreen> {
   String _phase = 'answer'; // answer, reveal, end
   Map<String, String> _answers = {};
   Set<String> _matchedIds = {};
-
-  static const _prompts = [
-    'Name a pizza topping',
-    'Name a planet in our solar system',
-    'Name a primary or rainbow color',
-    'Name a classic breakfast food',
-    'Name an ocean animal',
-    'Name a superhero',
-    'Name a fast food chain',
-    'Name a musical instrument',
-    'Name a month of the year',
-    'Name a sport played with a ball',
-    'Name a fruit that grows on a tree',
-    'Name a capital city',
-  ];
 
   bool get isLan => widget.lanSession != null && widget.lanSession!.isActive;
   bool get isHost => !isLan || widget.lanSession!.isHost;
@@ -119,7 +105,9 @@ class _DontSaySameGameScreenState extends State<DontSaySameGameScreen> {
   }
 
   void _newPrompt() {
-    _prompt = _prompts[_rng.nextInt(_prompts.length)];
+    final pool = widget.prefs
+        .resolveWords('dont_say_same', SharedPrompts.dontSaySamePrompts);
+    _prompt = pool[_rng.nextInt(pool.length)];
     _answers = {};
     _matchedIds = {};
     _passIdx = 0;

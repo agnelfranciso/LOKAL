@@ -3,17 +3,12 @@ import 'dart:math';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import '../../data/shared_prompts.dart';
 import '../../models/app_prefs.dart';
 import '../../models/game_catalog.dart';
 import '../../models/player.dart';
 import '../../theme/lokal_theme.dart';
 import '../../widgets/lokal_widgets.dart';
-
-class _TabuuCard {
-  final String word;
-  final List<String> forbidden;
-  const _TabuuCard(this.word, this.forbidden);
-}
 
 class TabuuGameScreen extends StatefulWidget {
   final GameInfo game;
@@ -39,25 +34,8 @@ class _TabuuGameScreenState extends State<TabuuGameScreen> {
   bool _running = false;
   int _secondsLeft = 60;
   Timer? _timer;
-  late _TabuuCard _card;
+  late TabuuCardData _card;
   bool _finished = false;
-
-  static const _deck = [
-    _TabuuCard('Pizza', ['Cheese', 'Slice', 'Pepperoni', 'Oven']),
-    _TabuuCard('Smartphone', ['Phone', 'Call', 'Screen', 'App']),
-    _TabuuCard('Beach', ['Sand', 'Ocean', 'Sun', 'Swim']),
-    _TabuuCard('Coffee', ['Drink', 'Caffeine', 'Morning', 'Mug']),
-    _TabuuCard('Airplane', ['Fly', 'Wings', 'Sky', 'Airport']),
-    _TabuuCard('Guitar', ['Strings', 'Music', 'Play', 'Rock']),
-    _TabuuCard('Snowman', ['Winter', 'Cold', 'Carrot', 'Ice']),
-    _TabuuCard('Birthday', ['Cake', 'Candles', 'Party', 'Year']),
-    _TabuuCard('Dentist', ['Teeth', 'Brush', 'Doctor', 'Cavity']),
-    _TabuuCard('Netflix', ['Movie', 'Watch', 'Stream', 'Show']),
-    _TabuuCard('Bicycle', ['Wheels', 'Pedal', 'Ride', 'Handlebar']),
-    _TabuuCard('Chocolate', ['Sweet', 'Cocoa', 'Candy', 'Brown']),
-    _TabuuCard('Football', ['Goal', 'Ball', 'Kick', 'Field']),
-    _TabuuCard('Astronaut', ['Space', 'Moon', 'Rocket', 'Helmet']),
-  ];
 
   @override
   void initState() {
@@ -73,7 +51,8 @@ class _TabuuGameScreenState extends State<TabuuGameScreen> {
   }
 
   void _draw() {
-    _card = _deck[_rng.nextInt(_deck.length)];
+    const deck = SharedPrompts.tabuuCards;
+    _card = deck[_rng.nextInt(deck.length)];
   }
 
   void _startTurn() {

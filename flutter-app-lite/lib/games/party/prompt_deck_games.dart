@@ -1,7 +1,7 @@
 import 'dart:math';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
-import 'package:lokal_lite/widgets/lite_glass_compat.dart';
+import '../../widgets/lite_glass_compat.dart';
 import '../../data/prompts_couples.dart';
 import '../../data/prompts_party.dart';
 import '../../models/app_prefs.dart';
@@ -159,24 +159,28 @@ class _PromptDeckGameScreenState extends State<PromptDeckGameScreen> {
 
     if (id == 'truth_or_dare') {
       _todType = forceTod ?? _todType;
-      final list = _todType == 'Truth'
-          ? [
-              ...PartyData.truthsFamily,
-              if (!safe) ...PartyData.truthsSpicy,
-            ]
-          : [
-              ...PartyData.daresFamily,
-              if (!safe) ...PartyData.daresSpicy,
-            ];
+      final list = widget.prefs.resolveWords(
+        'truth_or_dare',
+        _todType == 'Truth'
+            ? [
+                ...PartyData.truthsFamily,
+                if (!safe) ...PartyData.truthsSpicy,
+              ]
+            : [
+                ...PartyData.daresFamily,
+                if (!safe) ...PartyData.daresSpicy,
+              ],
+      );
       _promptText = list[_rng.nextInt(list.length)];
     } else if (id == 'never_have_i_ever') {
-      final list = [
+      final list = widget.prefs.resolveWords('never_have_i_ever', [
         ...PartyData.neverHaveIEverFamily,
         if (!safe) ...PartyData.neverHaveIEverSpicy,
-      ];
+      ]);
       _promptText = list[_rng.nextInt(list.length)];
     } else if (id == 'most_likely') {
-      _promptText = PartyData.mostLikely[_rng.nextInt(PartyData.mostLikely.length)];
+      final list = widget.prefs.resolveWords('most_likely', PartyData.mostLikely);
+      _promptText = list[_rng.nextInt(list.length)];
     } else if (id == 'would_you_rather') {
       final p = PartyData.wouldYouRather[_rng.nextInt(PartyData.wouldYouRather.length)];
       _optionA = p.a;
@@ -190,20 +194,22 @@ class _PromptDeckGameScreenState extends State<PromptDeckGameScreen> {
       _optionA = p.a;
       _optionB = p.b;
     } else if (id == 'share_or_shot') {
-      final list = [
+      final list = widget.prefs.resolveWords('share_or_shot', [
         ...PartyData.shareOrShotFamily,
         if (!safe) ...PartyData.shareOrShotSpicy,
-      ];
+      ]);
       _promptText = list[_rng.nextInt(list.length)];
     } else if (id == 'qupid') {
       final deck = CouplesData.qupidDecks[_qupidDeck] ?? CouplesData.qupidDecks['Warm Up']!;
       _promptText = deck[_rng.nextInt(deck.length)];
     } else if (id == 'questions_for_love') {
-      _promptText =
-          CouplesData.questionsForLove[_rng.nextInt(CouplesData.questionsForLove.length)];
+      final list = widget.prefs
+          .resolveWords('questions_for_love', CouplesData.questionsForLove);
+      _promptText = list[_rng.nextInt(list.length)];
     } else if (id == 'discussion_starter') {
-      _promptText =
-          CouplesData.discussionStarters[_rng.nextInt(CouplesData.discussionStarters.length)];
+      final list = widget.prefs
+          .resolveWords('discussion_starter', CouplesData.discussionStarters);
+      _promptText = list[_rng.nextInt(list.length)];
     }
 
     if (isLan) _syncLan();

@@ -55,8 +55,9 @@ class _WrongAnswersOnlyGameScreenState
 
   void _prepareNextQuestion() {
     _timer?.cancel();
-    _question = ClassicsData
-        .wrongAnswersOnly[_rng.nextInt(ClassicsData.wrongAnswersOnly.length)];
+    final pool = widget.prefs
+        .resolveWords('wrong_answers_only', ClassicsData.wrongAnswersOnly);
+    _question = pool[_rng.nextInt(pool.length)];
     _secondsLeft = 6;
     _waitingToStart = true;
     setState(() {});

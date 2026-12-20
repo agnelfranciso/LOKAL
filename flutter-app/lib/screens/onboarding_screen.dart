@@ -73,6 +73,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
     return CupertinoPageScaffold(
       backgroundColor: bg,
+      resizeToAvoidBottomInset: false,
       child: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

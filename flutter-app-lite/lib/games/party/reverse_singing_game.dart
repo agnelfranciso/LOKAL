@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import '../../widgets/lite_glass_compat.dart';
+import '../../data/shared_prompts.dart';
 import '../../models/app_prefs.dart';
 import '../../models/game_catalog.dart';
 import '../../models/player.dart';
@@ -44,20 +45,8 @@ class _ReverseSingingGameScreenState extends State<ReverseSingingGameScreen> {
   late String _phrase;
   Timer? _playTimer;
 
-  static const _phrases = [
-    'Happy birthday to you',
-    'Never gonna give you up',
-    'Twinkle twinkle little star',
-    'We will rock you',
-    'Let it go, let it go',
-    'I want it that way',
-    'Supercalifragilistic',
-    'Banana pancake Tuesday',
-    'Dancing in the moonlight',
-    'Hello from the other side',
-    'Shake it off, shake it off',
-    'Party rock is in the house',
-  ];
+  List<String> get _phrases => widget.prefs
+      .resolveWords('reverse_singing', SharedPrompts.reverseSingingPhrases);
 
   @override
   void initState() {

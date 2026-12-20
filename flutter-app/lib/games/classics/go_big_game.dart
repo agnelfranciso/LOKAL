@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import '../../data/prompts_classics.dart';
+import '../../data/shared_prompts.dart';
 import '../../models/app_prefs.dart';
 import '../../models/game_catalog.dart';
 import '../../models/player.dart';
@@ -39,19 +40,6 @@ class _GoBigGameScreenState extends State<GoBigGameScreen> {
   String _phase = 'answer'; // answer, judge, finished
   Map<String, String> _answers = {};
   Map<String, String> _votes = {};
-
-  static const _fallbackPrompts = [
-    'Biggest animal you think you could carry for 10 steps?',
-    'Most expensive single item within 20 feet of you right now?',
-    'Largest object that could realistically fit inside a backpack?',
-    'Highest number of pushups you could do without stopping?',
-    'Heaviest thing you have ever lifted by yourself?',
-    'Longest distance you have ever walked in a single day?',
-    'Biggest crowd or venue you have ever been in?',
-    'Tallest landmark or building you have ever seen in person?',
-    'Largest meal or food challenge you could finish in 15 minutes?',
-    'Fastest speed you have ever traveled in anything?',
-  ];
 
   bool get isLan => widget.lanSession != null && widget.lanSession!.isActive;
   bool get isHost => !isLan || widget.lanSession!.isHost;
@@ -126,11 +114,11 @@ class _GoBigGameScreenState extends State<GoBigGameScreen> {
   }
 
   void _newPrompt() {
-    final pool = [
-      ..._fallbackPrompts,
+    final pool = widget.prefs.resolveWords('go_big', [
+      ...SharedPrompts.goBigPrompts,
       ...ClassicsData.goBigCategories
           .map((c) => 'Give the BIGGEST answer for: $c'),
-    ];
+    ]);
     _prompt = pool[_rng.nextInt(pool.length)];
     _answers = {};
     _votes = {};

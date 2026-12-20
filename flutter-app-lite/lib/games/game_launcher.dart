@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import '../widgets/lite_glass_compat.dart';
 import '../models/app_prefs.dart';
 import '../models/game_catalog.dart';
 import '../models/player.dart';
@@ -11,10 +12,12 @@ import 'classics/fake_story_game.dart';
 import 'classics/fast_money_game.dart';
 import 'classics/go_big_game.dart';
 import 'classics/mirror_mirror_game.dart';
+import 'classics/steady_hands_game.dart';
 import 'classics/tabuu_game.dart';
 import 'classics/ten_tangle_game.dart';
 import 'classics/tilt_it_game.dart';
 import 'classics/twit_game.dart';
+import 'classics/unique_answers_game.dart';
 import 'classics/who_am_i_game.dart';
 import 'classics/wrong_answers_only_game.dart';
 import 'deduction/fact_impostor_game.dart';
@@ -25,7 +28,10 @@ import 'deduction/spy_game.dart';
 import 'deduction/werewolf_game.dart';
 import 'party/chosen_one_game.dart';
 import 'party/hot_bomb_game.dart';
+import 'party/how_long_can_you_go_game.dart';
+import 'party/know_your_friend_game.dart';
 import 'party/letterburg_game.dart';
+import 'party/majority_rules_game.dart';
 import 'party/on_a_scale_game.dart';
 import 'party/party_mode_game.dart';
 import 'party/prompt_deck_games.dart';
@@ -33,6 +39,7 @@ import 'party/reverse_singing_game.dart';
 import 'party/secret_suitcase_game.dart';
 import 'party/touchdown_game.dart';
 import 'party/twenty_challenge_game.dart';
+import 'party/who_wrote_that_game.dart';
 
 class GameLauncher {
   static void launchPassAndPlay({
@@ -63,12 +70,38 @@ class GameLauncher {
   }) {
     return AnimatedBuilder(
       animation: lanSession,
-      builder: (_, __) => _buildScreen(
-        game: game,
-        players: lanSession.players,
-        prefs: prefs,
-        onUpdatePrefs: onUpdatePrefs,
-        lanSession: lanSession,
+      builder: (ctx, __) => PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) async {
+          if (didPop) return;
+          final isHost = lanSession.isHost;
+          var confirmed = false;
+          await showGlassConfirmationDialog(
+            context: ctx,
+            title: isHost ? 'Close LAN Room?' : 'Leave LAN Room?',
+            message: isHost
+                ? 'Leaving will immediately close the LAN server and disconnect all players.'
+                : 'Are you sure you want to leave this LAN room?',
+            actions: [
+              GlassConfirmationDialogAction(
+                label: isHost ? 'Close Room' : 'Leave Room',
+                isDestructive: isHost,
+                isPrimary: !isHost,
+                onPressed: () => confirmed = true,
+              ),
+            ],
+          );
+          if (!confirmed || !ctx.mounted) return;
+          await lanSession.leaveOrClose();
+          if (ctx.mounted) Navigator.of(ctx).pop();
+        },
+        child: _buildScreen(
+          game: game,
+          players: lanSession.players,
+          prefs: prefs,
+          onUpdatePrefs: onUpdatePrefs,
+          lanSession: lanSession,
+        ),
       ),
     );
   }
@@ -121,6 +154,14 @@ class GameLauncher {
           game: game, players: players, prefs: prefs, lanSession: lanSession),
       'party_mode' =>
         PartyModeGameScreen(game: game, players: players, prefs: prefs),
+      'majority_rules' => MajorityRulesGameScreen(
+          game: game, players: players, prefs: prefs, lanSession: lanSession!),
+      'know_your_friend' =>
+        KnowYourFriendGameScreen(game: game, players: players, prefs: prefs),
+      'who_wrote_that' => WhoWroteThatGameScreen(
+          game: game, players: players, prefs: prefs, lanSession: lanSession!),
+      'how_long_can_you_go' => HowLongCanYouGoGameScreen(
+          game: game, players: players, prefs: prefs, lanSession: lanSession!),
 
       // Game Night Classics
       'tilt_it' => TiltItGameScreen(game: game, players: players, prefs: prefs),
@@ -149,6 +190,10 @@ class GameLauncher {
         ActivityGameScreen(game: game, players: players, prefs: prefs),
       'twit' => TwitGameScreen(
           game: game, players: players, prefs: prefs, lanSession: lanSession),
+      'steady_hands' =>
+        SteadyHandsGameScreen(game: game, players: players, prefs: prefs),
+      'unique_answers' => UniqueAnswersGameScreen(
+          game: game, players: players, prefs: prefs, lanSession: lanSession!),
 
       // Prompt & Deck Games (Party + Date Night)
       _ => PromptDeckGameScreen(

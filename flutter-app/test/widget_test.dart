@@ -68,10 +68,10 @@ void main() {
     expect(ClassicsData.whoAmI.toSet().length, ClassicsData.whoAmI.length);
   });
 
-  test('GameCatalog contains all 41 games with unique IDs', () {
-    expect(GameCatalog.all.length, 41);
+  test('GameCatalog contains all 47 games with unique IDs', () {
+    expect(GameCatalog.all.length, 47);
     final ids = GameCatalog.all.map((g) => g.id).toSet();
-    expect(ids.length, 41);
+    expect(ids.length, 47);
   });
 
   test('Sequential and private-turn games do not offer redundant LAN hosting',
@@ -184,5 +184,22 @@ void main() {
     expect(isLaterStableVersion('1.1.0', '1.1.0'), isFalse);
     expect(isLaterStableVersion('1.0.9', '1.1.0'), isFalse);
     expect(isLaterStableVersion('1.2.0-rc.1', '1.1.0'), isFalse);
+  });
+
+  test('GameCatalog.search supports typos, aliases, multi-word & initials', () {
+    final typo = GameCatalog.search(GameCatalog.all, 'imposter');
+    expect(typo.first.id, 'impostor');
+
+    final aliasWavelength = GameCatalog.search(GameCatalog.all, 'wavelength');
+    expect(aliasWavelength.any((g) => g.id == 'on_a_scale'), isTrue);
+
+    final aliasTaboo = GameCatalog.search(GameCatalog.all, 'taboo');
+    expect(aliasTaboo.first.id, 'tabuu');
+
+    final multiWord = GameCatalog.search(GameCatalog.all, 'word bluff');
+    expect(multiWord.any((g) => g.id == 'impostor'), isTrue);
+
+    final initials = GameCatalog.search(GameCatalog.all, 'kyf');
+    expect(initials.any((g) => g.id == 'know_your_friend'), isTrue);
   });
 }

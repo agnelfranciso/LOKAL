@@ -76,8 +76,9 @@ class _HotBombGameScreenState extends State<HotBombGameScreen> {
         }
       }
     }
-    _category = PartyData
-        .hotBombCategories[_rng.nextInt(PartyData.hotBombCategories.length)];
+    final categories =
+        widget.prefs.resolveWords('hot_bomb', PartyData.hotBombCategories);
+    _category = categories[_rng.nextInt(categories.length)];
     _previousFuseSeconds = nextHotBombFuseSeconds(
       _rng,
       previousFuseWasShort:

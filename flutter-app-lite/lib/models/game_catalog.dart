@@ -453,6 +453,74 @@ class GameCatalog {
         'Complete the challenge to score +1 point or skip!',
       ],
     ),
+    GameInfo(
+      id: 'majority_rules',
+      title: 'Majority Rules',
+      tagline: 'Guess what most of the group will pick within 10 seconds!',
+      category: GameCategory.party,
+      mode: PlayModeSupport.lanOnly,
+      minPlayers: 3,
+      maxPlayers: 16,
+      durationMins: 8,
+      icon: CupertinoIcons.chart_bar_fill,
+      accent: Color(0xFF0A84FF),
+      rules: [
+        'Every phone shows the same 4-option question and a 10-second timer.',
+        'Pick in secret — all answers reveal together with a live bar chart.',
+        'Everyone who picked the most popular option (including ties) scores +1 point!',
+      ],
+    ),
+    GameInfo(
+      id: 'know_your_friend',
+      title: 'Know Your Friend',
+      tagline: 'Secretly rank 5 items and see if your friend knows your order!',
+      category: GameCategory.party,
+      mode: PlayModeSupport.passAndPlay,
+      minPlayers: 2,
+      maxPlayers: 12,
+      durationMins: 10,
+      icon: CupertinoIcons.person_2_fill,
+      accent: Color(0xFFFF9F0A),
+      rules: [
+        'The Subject secretly ranks 5 everyday items from #1 (Favorite) to #5.',
+        'Pass the phone to a Guesser to predict the exact same order.',
+        'Score +2 points per exact match and +1 point for each item one spot off!',
+      ],
+    ),
+    GameInfo(
+      id: 'who_wrote_that',
+      title: 'Who Wrote That',
+      tagline: 'Guess which friend wrote each anonymous answer!',
+      category: GameCategory.party,
+      mode: PlayModeSupport.lanOnly,
+      minPlayers: 3,
+      maxPlayers: 14,
+      durationMins: 10,
+      icon: CupertinoIcons.question_square_fill,
+      accent: Color(0xFFBF5AF2),
+      rules: [
+        'Everyone secretly writes an answer to the funny prompt.',
+        'Answers appear one by one in random order without names — guess the author!',
+        'Score +1 for each right guess; authors get +1 per fooled player (0 if everyone guessed right!).',
+      ],
+    ),
+    GameInfo(
+      id: 'how_long_can_you_go',
+      title: 'How Long Can You Go',
+      tagline: 'Live LAN auction where every new bid resets a 5s timer!',
+      category: GameCategory.party,
+      mode: PlayModeSupport.lanOnly,
+      minPlayers: 3,
+      maxPlayers: 16,
+      durationMins: 10,
+      icon: CupertinoIcons.hammer_fill,
+      accent: Color(0xFF30D158),
+      rules: [
+        'Host sets up items, starting balances, and Winner Pays vs. Everyone Pays mode.',
+        'Tap to raise the bid — each new bid resets the 5-second countdown.',
+        'When 5 seconds pass with no new bid, the highest bidder wins the item!',
+      ],
+    ),
 
     // ==================== GAME NIGHT CLASSICS (10) ====================
     GameInfo(
@@ -689,6 +757,40 @@ class GameCatalog {
         'Tap the gear icon mid-game to change round time or switch categories on the fly.',
       ],
     ),
+    GameInfo(
+      id: 'steady_hands',
+      title: 'Steady Hands',
+      tagline: 'Hold the phone flat for 60s without shaking while friends distract you!',
+      category: GameCategory.classics,
+      mode: PlayModeSupport.passAndPlay,
+      minPlayers: 2,
+      maxPlayers: 14,
+      durationMins: 6,
+      icon: CupertinoIcons.hand_raised_fill,
+      accent: Color(0xFF64D2FF),
+      rules: [
+        'Pick Easy, Normal, or Hard sensitivity and hold the phone flat in one hand.',
+        'Your motion sensor tracks shaking — everyone tries to make you laugh without touching!',
+        'Longest time lasted (up to 60.0s) wins!',
+      ],
+    ),
+    GameInfo(
+      id: 'unique_answers',
+      title: 'Unique Answers',
+      tagline: 'List as many answers as you can — duplicates cancel out!',
+      category: GameCategory.classics,
+      mode: PlayModeSupport.lanOnly,
+      minPlayers: 3,
+      maxPlayers: 14,
+      durationMins: 10,
+      icon: CupertinoIcons.sparkles,
+      accent: Color(0xFFFF375F),
+      rules: [
+        'Everyone sees the same category + starting letter and races the 30–60s timer.',
+        'Duplicates (ignoring case & plurals, plus host near-match toggles) score 0.',
+        'Every unique answer only you wrote scores +2 points!',
+      ],
+    ),
 
     // ==================== DATE NIGHT & TALK (5) ====================
     GameInfo(
@@ -782,4 +884,179 @@ class GameCatalog {
       all.where((g) => g.category == cat).toList();
 
   static List<GameInfo> get featured => all.where((g) => g.featured).toList();
+
+  static const Map<String, String> _searchAliases = {
+    'impostor': 'imposter sus bluff word timer',
+    'werewolf': 'mafia villager seer doctor night',
+    'spy': 'spyfall location detective',
+    'murder': 'whodunit wink detective killer',
+    'fake_it': 'fibbage bluff fake answer',
+    'fact_impostor': 'trivia lie fake fact',
+    'tabuu': 'taboo forbidden buzzer word',
+    'on_a_scale': 'wavelength spectrum psychic slider',
+    'secret_suitcase': 'green glass door riddle rule',
+    'reverse_singing': 'mic microphone audio voice backwards sing',
+    'steady_hands': 'motion sensor accelerometer shake still',
+    'how_long_can_you_go': 'auction bid money prize',
+    'majority_rules': 'poll vote crowd',
+    'know_your_friend': 'ranking order guess friend',
+    'who_wrote_that': 'anonymous author guess quote',
+    'unique_answers': 'scattergories letter category',
+    'twit': 'trivia number estimate closest',
+    'charades': 'act mime shutter',
+    'activity': 'act describe clue shutter',
+    'dont_say_same': 'jinx match same',
+    'go_big': 'biggest judge debate',
+    'chosen_one': 'most likely vote crown',
+    'tilt_it': 'heads up forehead accelerometer',
+    'hot_bomb': 'pass the bomb timer',
+    'hot_bomb_duel': '2 player split screen duel',
+    'fast_money': 'family feud survey',
+    'torment_of_choice': 'would you rather dilemma',
+    'couple_quiz': 'date love partner compatibility',
+  };
+
+  static String _norm(String s) => s
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
+      .trim()
+      .replaceAll(RegExp(r'\s+'), ' ');
+
+  static int _editDistance(String a, String b) {
+    if (a == b) return 0;
+    if (a.isEmpty) return b.length;
+    if (b.isEmpty) return a.length;
+    var prev = List<int>.generate(b.length + 1, (j) => j);
+    var curr = List<int>.filled(b.length + 1, 0);
+    for (var i = 1; i <= a.length; i++) {
+      curr[0] = i;
+      for (var j = 1; j <= b.length; j++) {
+        final cost = a.codeUnitAt(i - 1) == b.codeUnitAt(j - 1) ? 0 : 1;
+        final del = prev[j] + 1;
+        final ins = curr[j - 1] + 1;
+        final sub = prev[j - 1] + cost;
+        var m = del < ins ? del : ins;
+        if (sub < m) m = sub;
+        curr[j] = m;
+      }
+      final tmp = prev;
+      prev = curr;
+      curr = tmp;
+    }
+    return prev[b.length];
+  }
+
+  static bool _isSubsequence(String needle, String haystack) {
+    var ni = 0;
+    for (var hi = 0; hi < haystack.length && ni < needle.length; hi++) {
+      if (haystack.codeUnitAt(hi) == needle.codeUnitAt(ni)) ni++;
+    }
+    return ni == needle.length;
+  }
+
+  static List<GameInfo> search(List<GameInfo> games, String rawQuery) {
+    final q = _norm(rawQuery);
+    if (q.isEmpty) return games;
+    final tokens = q.split(' ').where((t) => t.isNotEmpty).toList();
+    if (tokens.isEmpty) return games;
+
+    final scored = <(GameInfo game, int score, int index)>[];
+    for (var i = 0; i < games.length; i++) {
+      final g = games[i];
+      final title = _norm(g.title);
+      final titleWords = title.split(' ');
+      final tagline = _norm(g.tagline);
+      final aliases = _norm(_searchAliases[g.id] ?? '');
+      final aliasWords = aliases.isEmpty ? const <String>[] : aliases.split(' ');
+      final meta = _norm(
+        '${g.id.replaceAll('_', ' ')} ${g.category.title} ${g.category.shortTitle} '
+        '${g.mode.label} ${g.minPlayers} ${g.maxPlayers} players ${g.durationMins} min',
+      );
+      final rules = _norm(g.rules.join(' '));
+
+      var score = 0;
+      if (title == q) {
+        score += 1000;
+      } else if (title.startsWith(q)) {
+        score += 600;
+      } else if (titleWords.any((w) => w.startsWith(q))) {
+        score += 420;
+      } else if (title.contains(q)) {
+        score += 320;
+      }
+
+      if (aliases.contains(q)) score += 160;
+      if (tagline.contains(q)) score += 120;
+      if (meta.contains(q)) score += 80;
+      if (rules.contains(q)) score += 60;
+
+      var allTokensMatched = true;
+      for (final tok in tokens) {
+        var tokScore = 0;
+        if (titleWords.any((w) => w == tok)) {
+          tokScore = 140;
+        } else if (titleWords.any((w) => w.startsWith(tok))) {
+          tokScore = 110;
+        } else if (title.contains(tok)) {
+          tokScore = 85;
+        } else if (aliases.contains(tok)) {
+          tokScore = 65;
+        } else if (tagline.contains(tok)) {
+          tokScore = 50;
+        } else if (meta.contains(tok)) {
+          tokScore = 40;
+        } else if (rules.contains(tok)) {
+          tokScore = 25;
+        } else {
+          final maxDist = tok.length <= 2 ? 0 : (tok.length <= 5 ? 1 : 2);
+          if (maxDist > 0) {
+            var bestDist = maxDist + 1;
+            for (final w in titleWords) {
+              if ((w.length - tok.length).abs() <= maxDist) {
+                final d = _editDistance(tok, w);
+                if (d < bestDist) bestDist = d;
+              }
+            }
+            if (bestDist <= maxDist) {
+              tokScore = 70 - bestDist * 20;
+            } else {
+              for (final w in aliasWords) {
+                if ((w.length - tok.length).abs() <= maxDist) {
+                  final d = _editDistance(tok, w);
+                  if (d < bestDist) bestDist = d;
+                }
+              }
+              if (bestDist <= maxDist) {
+                tokScore = 50 - bestDist * 15;
+              }
+            }
+          }
+          if (tokScore == 0 && tokens.length == 1 && tok.length >= 3) {
+            final initials = titleWords.map((w) => w[0]).join();
+            if (initials.startsWith(tok)) {
+              tokScore = 60;
+            } else if (_isSubsequence(tok, title.replaceAll(' ', ''))) {
+              tokScore = 25;
+            }
+          }
+        }
+
+        if (tokScore == 0) {
+          allTokensMatched = false;
+          break;
+        }
+        score += tokScore;
+      }
+
+      if (allTokensMatched) {
+        scored.add((g, score, i));
+      }
+    }
+
+    scored.sort((a, b) {
+      final cmp = b.$2.compareTo(a.$2);
+      return cmp != 0 ? cmp : a.$3.compareTo(b.$3);
+    });
+    return scored.map((e) => e.$1).toList();
+  }
 }

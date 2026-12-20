@@ -2,18 +2,13 @@ import 'dart:math';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import '../../widgets/lite_glass_compat.dart';
+import '../../data/shared_prompts.dart';
 import '../../models/app_prefs.dart';
 import '../../models/game_catalog.dart';
 import '../../models/player.dart';
 import '../../services/lan_session.dart';
 import '../../theme/lokal_theme.dart';
 import '../../widgets/lokal_widgets.dart';
-
-class _SuitcaseRule {
-  final String rule;
-  final String example;
-  const _SuitcaseRule(this.rule, this.example);
-}
 
 class SecretSuitcaseGameScreen extends StatefulWidget {
   final GameInfo game;
@@ -41,25 +36,10 @@ class _SecretSuitcaseGameScreenState extends State<SecretSuitcaseGameScreen> {
   int _keeperIdx = 0;
   int _round = 1;
   int get _maxRounds => _players.length.clamp(3, 6);
-  late _SuitcaseRule _rule;
+  late SuitcaseRuleData _rule;
   String _phase = 'peek'; // peek, play, reveal, end
   final List<Map<String, dynamic>> _testedItems = [];
   String _roundSummary = '';
-
-  static const _rules = [
-    _SuitcaseRule('Words with double letters (like Apple, Book, Coffee)', 'Coffee'),
-    _SuitcaseRule('Things that are naturally red', 'Strawberry'),
-    _SuitcaseRule('Words that start with the letter S', 'Sunglasses'),
-    _SuitcaseRule('Things that are round or circular', 'Basketball'),
-    _SuitcaseRule('Things you can wear', 'Jacket'),
-    _SuitcaseRule('Animals', 'Penguin'),
-    _SuitcaseRule('Things found in a kitchen', 'Toaster'),
-    _SuitcaseRule('Things that have wheels', 'Bicycle'),
-    _SuitcaseRule('Things smaller than a smartphone', 'Keychain'),
-    _SuitcaseRule('Things that are cold or frozen', 'Iceberg'),
-    _SuitcaseRule('Words that start with the same letter as your name', 'Starter'),
-    _SuitcaseRule('Things made of wood or paper', 'Notebook'),
-  ];
 
   bool get isLan => widget.lanSession != null && widget.lanSession!.isActive;
   bool get isHost => !isLan || widget.lanSession!.isHost;
@@ -129,7 +109,8 @@ class _SecretSuitcaseGameScreenState extends State<SecretSuitcaseGameScreen> {
   }
 
   void _dealRule() {
-    _rule = _rules[_rng.nextInt(_rules.length)];
+    const rules = SharedPrompts.secretSuitcaseRules;
+    _rule = rules[_rng.nextInt(rules.length)];
     _testedItems.clear();
     _testedItems.add({'item': _rule.example, 'fits': true});
     _roundSummary = '';

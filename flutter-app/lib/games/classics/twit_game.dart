@@ -2,19 +2,13 @@ import 'dart:math';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import '../../data/shared_prompts.dart';
 import '../../models/app_prefs.dart';
 import '../../models/game_catalog.dart';
 import '../../models/player.dart';
 import '../../services/lan_session.dart';
 import '../../theme/lokal_theme.dart';
 import '../../widgets/lokal_widgets.dart';
-
-class _TwitQuestion {
-  final String question;
-  final int answer;
-  final String unit;
-  const _TwitQuestion(this.question, this.answer, this.unit);
-}
 
 class TwitGameScreen extends StatefulWidget {
   final GameInfo game;
@@ -41,23 +35,10 @@ class _TwitGameScreenState extends State<TwitGameScreen> {
   int _round = 1;
   final int _maxRounds = 6;
   int _passIdx = 0;
-  late _TwitQuestion _question;
+  late TwitQuestionData _question;
   String _phase = 'guess'; // guess, reveal, end
   Map<String, int> _guesses = {};
   String _winnerName = '';
-
-  static const _questions = [
-    _TwitQuestion('How many hearts does an octopus have?', 3, 'hearts'),
-    _TwitQuestion('What year was the very first iPhone released?', 2007, 'year'),
-    _TwitQuestion('How many bones are in an adult human body?', 206, 'bones'),
-    _TwitQuestion('How many minutes are in a full day?', 1440, 'minutes'),
-    _TwitQuestion('How many keys are on a standard full-size piano?', 88, 'keys'),
-    _TwitQuestion('In what year did humans first land on the Moon?', 1969, 'year'),
-    _TwitQuestion('How many muscles are in a human tongue?', 8, 'muscles'),
-    _TwitQuestion('How many time zones does France have (including territories)?', 12, 'time zones'),
-    _TwitQuestion('How many teeth does an adult human normally have?', 32, 'teeth'),
-    _TwitQuestion('How many kilometers is a full marathon (rounded)?', 42, 'km'),
-  ];
 
   bool get isLan => widget.lanSession != null && widget.lanSession!.isActive;
   bool get isHost => !isLan || widget.lanSession!.isHost;
@@ -124,7 +105,8 @@ class _TwitGameScreenState extends State<TwitGameScreen> {
   }
 
   void _newQuestion() {
-    _question = _questions[_rng.nextInt(_questions.length)];
+    const questions = SharedPrompts.twitQuestions;
+    _question = questions[_rng.nextInt(questions.length)];
     _guesses = {};
     _passIdx = 0;
     _winnerName = '';

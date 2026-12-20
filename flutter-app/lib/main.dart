@@ -189,7 +189,7 @@ class _LokalAppState extends State<LokalApp> {
         primaryColor: LokalTheme.blue,
         scaffoldBackgroundColor: scaffoldBg,
         textTheme: const CupertinoTextThemeData(
-          textStyle: TextStyle(fontFamily: 'SFPro'),
+          textStyle: TextStyle(fontFamily: 'Geist'),
         ),
       ),
       builder: (context, child) => LiquidGlassWidgets.wrap(
@@ -270,6 +270,31 @@ class _MainShellState extends State<MainShell> {
     return GlassScaffold(
       appBar: GlassAppBar(
         title: Text(titles[_tabIndex]),
+        actions: widget.prefs.showDevFpsBanner
+            ? [
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: (widget.prefs.reduceMotion
+                            ? LokalTheme.orange
+                            : LokalTheme.green)
+                        .withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: Text(
+                    widget.prefs.reduceMotion ? 'LITE-FX' : '60+ FPS',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: widget.prefs.reduceMotion
+                          ? LokalTheme.orange
+                          : LokalTheme.green,
+                    ),
+                  ),
+                ),
+              ]
+            : const [],
       ),
       bottomBar: GlassTabBar.bottom(
         selectedIndex: _tabIndex,

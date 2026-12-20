@@ -1,7 +1,7 @@
 name: lokal_lite
 description: LOKAL Lite — Ultra-lightweight offline LAN & pass-and-play party game suite.
 publish_to: 'none'
-version: 1.1.0+5
+version: 1.2.0+6
 
 environment:
   sdk: '>=3.5.0 <4.0.0'

@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import '../../data/shared_prompts.dart';
 import '../../models/app_prefs.dart';
 import '../../models/game_catalog.dart';
 import '../../models/player.dart';
@@ -36,19 +37,6 @@ class _ChosenOneGameScreenState extends State<ChosenOneGameScreen> {
   String _chosenId = '';
   String _phase = 'vote'; // vote, crown, end
   Map<String, String> _votes = {};
-
-  static const _prophecies = [
-    'Who would survive longest in a zombie apocalypse? The Chosen One gets +2 pts!',
-    'Who is most likely to accidentally text the wrong group chat? Crown them!',
-    'Who would talk their way out of a speeding ticket? The Chosen One wins the round!',
-    'Who has the best poker face in the room right now?',
-    'Who would be the first to adopt 7 stray cats?',
-    'Who would win a reality TV show without trying?',
-    'Who is most likely to forget why they walked into a room?',
-    'Who would be the coolest superhero sidekick?',
-    'Who would survive a week without their phone best?',
-    'Who always orders the weirdest thing on the menu?',
-  ];
 
   bool get isLan => widget.lanSession != null && widget.lanSession!.isActive;
   bool get isHost => !isLan || widget.lanSession!.isHost;
@@ -114,7 +102,9 @@ class _ChosenOneGameScreenState extends State<ChosenOneGameScreen> {
   }
 
   void _newProphecy() {
-    _prophecy = _prophecies[_rng.nextInt(_prophecies.length)];
+    final pool = widget.prefs
+        .resolveWords('chosen_one', SharedPrompts.chosenOneProphecies);
+    _prophecy = pool[_rng.nextInt(pool.length)];
     _votes = {};
     _chosenId = '';
     _phase = 'vote';

@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/cupertino.dart';
-import 'package:lokal_lite/widgets/lite_glass_compat.dart';
+import '../../widgets/lite_glass_compat.dart';
 import '../../data/prompts_deduction.dart';
 import '../../models/app_prefs.dart';
 import '../../models/game_catalog.dart';
@@ -89,8 +89,26 @@ class _SpyGameScreenState extends State<SpyGameScreen> {
 
   void _newRound() {
     _timer?.cancel();
-    _location = DeductionData
-        .spyLocations[_rng.nextInt(DeductionData.spyLocations.length)];
+    final customRaw = (widget.prefs.customWordLists['spy'] ?? const <String>[])
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    final customLocs = customRaw
+        .map((name) => SpyLocation(name, const [
+              'Guest',
+              'Host',
+              'Guard',
+              'Observer',
+              'Specialist',
+              'Manager',
+            ]))
+        .toList();
+    final pool = customLocs.isEmpty
+        ? DeductionData.spyLocations
+        : (widget.prefs.customWordsReplaceBuiltIn
+            ? customLocs
+            : [...customLocs, ...DeductionData.spyLocations]);
+    _location = pool[_rng.nextInt(pool.length)];
     _spyId = _players[_rng.nextInt(_players.length)].id;
     final rolesCopy = List<String>.from(_location.roles)..shuffle(_rng);
     _roles = {};

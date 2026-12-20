@@ -379,13 +379,18 @@ class _GameGlyphPainter extends CustomPainter {
         break;
 
       case 'qupid':
-      case 'questions_for_love':
-        // Heart
+        // Solid heart
         final heart = Path()
           ..moveTo(cx, h * 0.74)
           ..cubicTo(w * 0.14, h * 0.48, w * 0.26, h * 0.24, cx, h * 0.38)
           ..cubicTo(w * 0.74, h * 0.24, w * 0.86, h * 0.48, cx, h * 0.74);
-        canvas.drawPath(heart, id == 'qupid' ? fill : stroke);
+        canvas.drawPath(heart, fill);
+        break;
+
+      case 'questions_for_love':
+        // Two interlocking rings
+        canvas.drawCircle(Offset(cx - w * 0.11, cy), w * 0.16, stroke);
+        canvas.drawCircle(Offset(cx + w * 0.11, cy), w * 0.16, stroke);
         break;
 
       case 'a_or_b':
@@ -397,15 +402,183 @@ class _GameGlyphPainter extends CustomPainter {
         }
         break;
 
-      default:
-        // Torment / Discussion: speech bubble
+      case 'timer_impostor':
+        // Stopwatch ring + impostor visor eyes inside
+        canvas.drawLine(
+            Offset(cx - w * 0.1, h * 0.19), Offset(cx + w * 0.1, h * 0.19), stroke);
+        canvas.drawCircle(Offset(cx, cy + h * 0.04), w * 0.26, stroke);
+        canvas.drawCircle(Offset(cx - w * 0.09, cy + h * 0.04), w * 0.045, fill);
+        canvas.drawCircle(Offset(cx + w * 0.09, cy + h * 0.04), w * 0.045, fill);
+        break;
+
+      case 'reverse_singing':
+        // 5 audio waveform bars
+        final heights = [0.16, 0.32, 0.46, 0.30, 0.18];
+        for (var i = 0; i < 5; i++) {
+          final x = w * (0.24 + i * 0.13);
+          final halfH = h * heights[i] * 0.5;
+          canvas.drawLine(Offset(x, cy - halfH), Offset(x, cy + halfH), stroke);
+        }
+        break;
+
+      case 'chosen_one':
+        // 3-peak crown
+        final crown = Path()
+          ..moveTo(w * 0.22, h * 0.68)
+          ..lineTo(w * 0.22, h * 0.36)
+          ..lineTo(w * 0.38, h * 0.50)
+          ..lineTo(cx, h * 0.28)
+          ..lineTo(w * 0.62, h * 0.50)
+          ..lineTo(w * 0.78, h * 0.36)
+          ..lineTo(w * 0.78, h * 0.68)
+          ..close();
+        canvas.drawPath(crown, stroke);
+        break;
+
+      case 'on_a_scale':
+        // Spectrum bar + dial knob
+        canvas.drawLine(
+            Offset(w * 0.2, cy), Offset(w * 0.8, cy), stroke);
+        canvas.drawCircle(Offset(w * 0.62, cy), w * 0.11, fill);
+        break;
+
+      case 'party_mode':
+        // 4-point sparkle + 2 confetti dots
+        final spark = Path()
+          ..moveTo(cx, h * 0.20)
+          ..quadraticBezierTo(cx, cy, w * 0.80, cy)
+          ..quadraticBezierTo(cx, cy, cx, h * 0.80)
+          ..quadraticBezierTo(cx, cy, w * 0.20, cy)
+          ..quadraticBezierTo(cx, cy, cx, h * 0.20);
+        canvas.drawPath(spark, stroke);
+        canvas.drawCircle(Offset(w * 0.28, h * 0.28), w * 0.05, fill);
+        canvas.drawCircle(Offset(w * 0.74, h * 0.72), w * 0.05, fill);
+        break;
+
+      case 'torment_of_choice':
+        // Split dilemma fork
+        canvas.drawLine(Offset(cx, h * 0.76), Offset(cx, cy), stroke);
+        canvas.drawLine(Offset(cx, cy), Offset(w * 0.26, h * 0.28), stroke);
+        canvas.drawLine(Offset(cx, cy), Offset(w * 0.74, h * 0.28), stroke);
+        canvas.drawCircle(Offset(w * 0.26, h * 0.28), w * 0.06, fill);
+        canvas.drawCircle(Offset(w * 0.74, h * 0.28), w * 0.06, fill);
+        break;
+
+      case 'majority_rules':
+        // 3-bar chart (tallest middle)
+        canvas.drawLine(Offset(w * 0.30, h * 0.72), Offset(w * 0.30, h * 0.48), stroke);
+        canvas.drawLine(Offset(cx, h * 0.72), Offset(cx, h * 0.24), stroke);
+        canvas.drawLine(Offset(w * 0.70, h * 0.72), Offset(w * 0.70, h * 0.40), stroke);
+        break;
+
+      case 'know_your_friend':
+        // 3 ranked list lines with bullets
+        for (final y in [0.32, 0.50, 0.68]) {
+          canvas.drawCircle(Offset(w * 0.28, h * y), w * 0.045, fill);
+          canvas.drawLine(Offset(w * 0.40, h * y), Offset(w * 0.74, h * y), stroke);
+        }
+        break;
+
+      case 'who_wrote_that':
+        // Diagonal pen nib
+        canvas.drawLine(
+            Offset(w * 0.26, h * 0.74), Offset(w * 0.72, h * 0.28), stroke);
+        canvas.drawLine(
+            Offset(w * 0.26, h * 0.74), Offset(w * 0.42, h * 0.70), stroke);
+        break;
+
+      case 'how_long_can_you_go':
+        // Auction gavel
+        canvas.drawLine(
+            Offset(w * 0.26, h * 0.74), Offset(w * 0.64, h * 0.36), stroke);
         canvas.drawRRect(
           RRect.fromRectAndRadius(
-            Rect.fromCenter(center: Offset(cx, cy), width: w * 0.54, height: h * 0.40),
+            Rect.fromCenter(
+                center: Offset(w * 0.62, h * 0.34),
+                width: w * 0.32,
+                height: h * 0.16),
+            Radius.circular(w * 0.04),
+          ),
+          stroke,
+        );
+        break;
+
+      case 'dont_say_same':
+        // Prohibition circle + slash
+        canvas.drawCircle(Offset(cx, cy), w * 0.26, stroke);
+        canvas.drawLine(
+            Offset(w * 0.32, h * 0.32), Offset(w * 0.68, h * 0.68), stroke);
+        break;
+
+      case 'tabuu':
+        // Muted speaker + X
+        final spk = Path()
+          ..moveTo(w * 0.22, h * 0.42)
+          ..lineTo(w * 0.34, h * 0.42)
+          ..lineTo(w * 0.48, h * 0.28)
+          ..lineTo(w * 0.48, h * 0.72)
+          ..lineTo(w * 0.34, h * 0.58)
+          ..lineTo(w * 0.22, h * 0.58)
+          ..close();
+        canvas.drawPath(spk, stroke);
+        canvas.drawLine(
+            Offset(w * 0.60, h * 0.40), Offset(w * 0.76, h * 0.60), stroke);
+        canvas.drawLine(
+            Offset(w * 0.76, h * 0.40), Offset(w * 0.60, h * 0.60), stroke);
+        break;
+
+      case 'activity':
+        // Lightning bolt
+        final bolt = Path()
+          ..moveTo(w * 0.56, h * 0.20)
+          ..lineTo(w * 0.32, h * 0.54)
+          ..lineTo(w * 0.50, h * 0.54)
+          ..lineTo(w * 0.44, h * 0.80)
+          ..lineTo(w * 0.68, h * 0.46)
+          ..lineTo(w * 0.50, h * 0.46)
+          ..close();
+        canvas.drawPath(bolt, stroke);
+        break;
+
+      case 'twit':
+        // Hash #
+        canvas.drawLine(Offset(w * 0.30, h * 0.40), Offset(w * 0.70, h * 0.40), stroke);
+        canvas.drawLine(Offset(w * 0.30, h * 0.60), Offset(w * 0.70, h * 0.60), stroke);
+        canvas.drawLine(Offset(w * 0.42, h * 0.26), Offset(w * 0.38, h * 0.74), stroke);
+        canvas.drawLine(Offset(w * 0.62, h * 0.26), Offset(w * 0.58, h * 0.74), stroke);
+        break;
+
+      case 'steady_hands':
+        // Target bullseye ring (steady balance)
+        canvas.drawCircle(Offset(cx, cy), w * 0.27, stroke);
+        canvas.drawCircle(Offset(cx, cy), w * 0.09, fill);
+        break;
+
+      case 'unique_answers':
+        // Gem / diamond facet
+        final gem = Path()
+          ..moveTo(w * 0.34, h * 0.28)
+          ..lineTo(w * 0.66, h * 0.28)
+          ..lineTo(w * 0.78, h * 0.46)
+          ..lineTo(cx, h * 0.76)
+          ..lineTo(w * 0.22, h * 0.46)
+          ..close();
+        canvas.drawPath(gem, stroke);
+        break;
+
+      default:
+        // Discussion Starter: speech bubble with 3 dots
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromCenter(
+                center: Offset(cx, cy), width: w * 0.56, height: h * 0.40),
             Radius.circular(w * 0.12),
           ),
           stroke,
         );
+        for (final dx in [-0.12, 0.0, 0.12]) {
+          canvas.drawCircle(Offset(cx + w * dx, cy), w * 0.035, fill);
+        }
     }
   }
 

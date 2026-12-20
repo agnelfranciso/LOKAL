@@ -134,8 +134,24 @@ class _ImpostorGameScreenState extends State<ImpostorGameScreen> {
 
   void _startNewRound() {
     _timer?.cancel();
-    _pair = DeductionData
-        .impostorPairs[_rng.nextInt(DeductionData.impostorPairs.length)];
+    final customRaw = [
+      ...?widget.prefs.customWordLists['impostor'],
+      ...?widget.prefs.customWordLists[widget.game.id],
+    ].map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+    final customPairs = customRaw.map((entry) {
+      final parts = entry.split('|').map((s) => s.trim()).toList();
+      final word = parts[0];
+      final hint = parts.length > 1 && parts[1].isNotEmpty ? parts[1] : 'Custom';
+      final cat =
+          parts.length > 2 && parts[2].isNotEmpty ? parts[2] : 'Custom Pack';
+      return WordPair(cat, word, word, hint);
+    }).toList();
+    final pool = customPairs.isEmpty
+        ? DeductionData.impostorPairs
+        : (widget.prefs.customWordsReplaceBuiltIn
+            ? customPairs
+            : [...customPairs, ...DeductionData.impostorPairs]);
+    _pair = pool[_rng.nextInt(pool.length)];
     _impostorId = _players[_rng.nextInt(_players.length)].id;
     _revealIndex = 0;
     _voteIndex = 0;

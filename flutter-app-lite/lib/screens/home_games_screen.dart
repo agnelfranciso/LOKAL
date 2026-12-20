@@ -40,7 +40,7 @@ class _HomeGamesScreenState extends State<HomeGamesScreen> {
   String _query = '';
 
   List<GameInfo> get _filteredGames {
-    return GameCatalog.all.where((g) {
+    final base = GameCatalog.all.where((g) {
       if (widget.prefs.familySafe &&
           (g.category == GameCategory.couples || g.id == 'share_or_shot')) {
         return false;
@@ -60,14 +60,9 @@ class _HomeGamesScreenState extends State<HomeGamesScreen> {
       if (_selectedCategory != null && g.category != _selectedCategory) {
         return false;
       }
-      if (_query.trim().isNotEmpty) {
-        final q = _query.trim().toLowerCase();
-        return g.title.toLowerCase().contains(q) ||
-            g.tagline.toLowerCase().contains(q) ||
-            g.category.title.toLowerCase().contains(q);
-      }
       return true;
     }).toList();
+    return GameCatalog.search(base, _query);
   }
 
   void _openGame(GameInfo game) {

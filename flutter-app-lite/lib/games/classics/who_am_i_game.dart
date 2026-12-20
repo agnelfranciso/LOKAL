@@ -92,7 +92,9 @@ class _WhoAmIGameScreenState extends State<WhoAmIGameScreen> {
   }
 
   void _dealIdentities() {
-    final pool = List<String>.from(ClassicsData.whoAmI)..shuffle(_rng);
+    final pool = List<String>.from(
+        widget.prefs.resolveWords('who_am_i', ClassicsData.whoAmI))
+      ..shuffle(_rng);
     _identities = {};
     for (var i = 0; i < _players.length; i++) {
       _identities[_players[i].id] = pool[i % pool.length];

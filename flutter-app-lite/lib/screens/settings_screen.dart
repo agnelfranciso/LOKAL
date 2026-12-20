@@ -6,6 +6,7 @@ import '../models/app_prefs.dart';
 import '../models/game_catalog.dart';
 import '../models/player.dart';
 import '../services/lan_session.dart';
+import '../services/release_update_service.dart';
 import '../theme/lokal_theme.dart';
 import '../widgets/lokal_widgets.dart';
 import 'developer_insights_screen.dart';
@@ -64,79 +65,282 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  void _openImportCustomJson(BuildContext context) {
-    final jsonCtrl = TextEditingController();
+  void _openCustomWordlistsSheet(
+    BuildContext context,
+    UserPrefs currentPrefs,
+    ValueChanged<UserPrefs> updatePrefs,
+  ) {
+    const editableGames = [
+      ('impostor', 'Impostor (Word or Word|Hint)'),
+      ('spy', 'Spy (Locations)'),
+      ('who_am_i', 'Who Am I? (Identities)'),
+      ('charades', 'Charades (Words)'),
+      ('wrong_answers_only', 'Wrong Answers Only'),
+      ('hot_bomb', 'Hot Bomb (Categories)'),
+      ('dont_say_same', 'Don’t Say The Same'),
+      ('chosen_one', 'The Chosen One'),
+      ('who_wrote_that', 'Who Wrote That'),
+      ('truth_or_dare', 'Truth or Dare'),
+      ('never_have_i_ever', 'Never Have I Ever'),
+      ('most_likely', "Who's Most Likely"),
+      ('share_or_shot', 'Share or Shot'),
+      ('questions_for_love', 'Questions for Love'),
+      ('discussion_starter', 'Discussion Starter'),
+    ];
+    int tab = 0; // 0: Manual Editor, 1: JSON Editor
+    String selectedId = editableGames.first.$1;
+    final itemCtrl = TextEditingController();
+    var working = Map<String, List<String>>.from(
+      currentPrefs.customWordLists
+          .map((k, v) => MapEntry(k, List<String>.from(v))),
+    );
+    String encodeWorking() => working.isEmpty
+        ? ''
+        : const JsonEncoder.withIndent('  ').convert({'games': working});
+    final jsonCtrl = TextEditingController(text: encodeWorking());
     String? errorMsg;
 
     GlassModalSheet.show(
       context: context,
       surfaceStyle: GlassSurfaceStyle.solid,
       initialState: GlassSheetState.half,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (sheetCtx, setSheet) {
-            final primary = LokalTheme.primaryText(sheetCtx);
-            final secondary = LokalTheme.secondaryText(sheetCtx);
-            final chip = LokalTheme.chip(sheetCtx);
+      builder: (ctx) => StatefulBuilder(
+        builder: (sheetCtx, setSheet) {
+          final primary = LokalTheme.primaryText(sheetCtx);
+          final secondary = LokalTheme.secondaryText(sheetCtx);
+          final chip = LokalTheme.chip(sheetCtx);
+          final items = working[selectedId] ?? const <String>[];
 
-            void importJson() {
-              try {
-                final decoded = jsonDecode(jsonCtrl.text.trim());
-                if (decoded is! Map || decoded['games'] is! Map) {
-                  setSheet(() => errorMsg =
-                      'Invalid format. Expected {"games": {"impostor": [...]}}.');
-                  return;
-                }
-                final gamesMap = (decoded['games'] as Map).map(
-                  (k, v) => MapEntry(
-                    k.toString(),
-                    (v as List?)?.map((e) => e.toString()).toList() ??
-                        const <String>[],
-                  ),
-                );
-                onUpdatePrefs(prefs.copyWith(customWordLists: gamesMap));
-                Navigator.of(sheetCtx).pop();
-                GlassToast.show(
-                  context,
-                  message:
-                      'Imported custom lists for ${gamesMap.length} games!',
-                );
-              } catch (e) {
-                setSheet(() => errorMsg = 'Invalid JSON: $e');
-              }
+          void saveWorking({bool syncJson = true}) {
+            working.removeWhere((_, v) => v.isEmpty);
+            if (syncJson) {
+              jsonCtrl.text = encodeWorking();
             }
+            updatePrefs(currentPrefs.copyWith(customWordLists: working));
+          }
 
-            return InheritedGlassSurfaceStyle(
-              surfaceStyle: GlassSurfaceStyle.solid,
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+          bool applyJson({bool showToast = true}) {
+            final raw = jsonCtrl.text.trim();
+            if (raw.isEmpty) {
+              working = {};
+              errorMsg = null;
+              saveWorking(syncJson: false);
+              if (showToast) {
+                GlassToast.show(sheetCtx, message: 'Custom wordlists cleared.');
+              }
+              return true;
+            }
+            try {
+              final decoded = jsonDecode(raw);
+              if (decoded is! Map || decoded['games'] is! Map) {
+                setSheet(() => errorMsg =
+                    'Invalid format. Expected {"games": {"impostor": [...]}}.');
+                return false;
+              }
+              working = (decoded['games'] as Map).map(
+                (k, v) => MapEntry(
+                  k.toString(),
+                  (v as List?)?.map((e) => e.toString()).toList() ??
+                      const <String>[],
+                ),
+              );
+              errorMsg = null;
+              saveWorking(syncJson: false);
+              if (showToast) {
+                GlassToast.show(
+                  sheetCtx,
+                  message:
+                      'Saved custom lists for ${working.length} games!',
+                );
+              }
+              return true;
+            } catch (e) {
+              setSheet(() => errorMsg = 'Invalid JSON: $e');
+              return false;
+            }
+          }
+
+          return InheritedGlassSurfaceStyle(
+            surfaceStyle: GlassSurfaceStyle.solid,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Import Custom Wordlists',
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                            color: primary,
+                          ),
+                        ),
+                      ),
+                      GlassIconButton(
+                        icon: const Icon(CupertinoIcons.xmark, size: 17),
+                        onPressed: () => Navigator.of(sheetCtx).pop(),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Add words manually or edit Master JSON — both stay synced. On LAN, only the Host needs custom words.',
+                    style: TextStyle(fontSize: 13, color: secondary),
+                  ),
+                  const SizedBox(height: 12),
+                  GlassSegmentedControl(
+                    segments: const [
+                      GlassSegment(label: 'Manual Editor'),
+                      GlassSegment(label: 'JSON Editor'),
+                    ],
+                    selectedIndex: tab,
+                    onSegmentSelected: (next) {
+                      if (tab == 1 && next == 0 && jsonCtrl.text.trim().isNotEmpty) {
+                        if (!applyJson(showToast: false)) return;
+                      } else if (next == 1) {
+                        jsonCtrl.text = encodeWorking();
+                        errorMsg = null;
+                      }
+                      setSheet(() => tab = next);
+                    },
+                  ),
+                  const SizedBox(height: 14),
+                  if (tab == 0) ...[
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          for (final entry in editableGames)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: GestureDetector(
+                                onTap: () =>
+                                    setSheet(() => selectedId = entry.$1),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 7),
+                                  decoration: BoxDecoration(
+                                    color: selectedId == entry.$1
+                                        ? LokalTheme.blue
+                                        : chip,
+                                    borderRadius: BorderRadius.circular(99),
+                                  ),
+                                  child: Text(
+                                    '${entry.$2.split(' (').first} (${working[entry.$1]?.length ?? 0})',
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: selectedId == entry.$1
+                                          ? CupertinoColors.white
+                                          : primary,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
                     Row(
                       children: [
                         Expanded(
-                          child: Text(
-                            'Import Custom JSON',
-                            style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w700,
-                              color: primary,
+                          child: CupertinoTextField(
+                            controller: itemCtrl,
+                            placeholder: selectedId == 'impostor'
+                                ? 'Add Word or Word|Hint…'
+                                : 'Add custom word or prompt…',
+                            style: TextStyle(color: primary),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 11),
+                            decoration: BoxDecoration(
+                              color: chip,
+                              borderRadius: BorderRadius.circular(12),
                             ),
                           ),
                         ),
-                        GlassIconButton(
-                          icon: const Icon(CupertinoIcons.xmark, size: 17),
-                          onPressed: () => Navigator.of(sheetCtx).pop(),
+                        const SizedBox(width: 8),
+                        GlassButton.custom(
+                          onTap: () {
+                            final text = itemCtrl.text.trim();
+                            if (text.isEmpty) return;
+                            setSheet(() {
+                              working[selectedId] = [
+                                text,
+                                ...(working[selectedId] ?? const []),
+                              ];
+                              itemCtrl.clear();
+                              saveWorking();
+                            });
+                          },
+                          width: 72,
+                          height: 40,
+                          shape: LokalTheme.btnShape,
+                          style: GlassButtonStyle.prominent,
+                          tintColor: LokalTheme.blue,
+                          child: const Text(
+                            'Add',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: CupertinoColors.white,
+                            ),
+                          ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Paste your Master JSON below. In LAN games, only the Host needs custom words.',
-                      style: TextStyle(fontSize: 13, color: secondary),
-                    ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 14),
+                    if (items.isEmpty)
+                      Text(
+                        'No custom entries for this game yet.',
+                        style: TextStyle(fontSize: 13, color: secondary),
+                      )
+                    else
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (var i = 0; i < items.length; i++)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: chip,
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    items[i],
+                                    style: TextStyle(
+                                        fontSize: 13, color: primary),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  GestureDetector(
+                                    onTap: () {
+                                      setSheet(() {
+                                        final next = List<String>.from(items)
+                                          ..removeAt(i);
+                                        working[selectedId] = next;
+                                        saveWorking();
+                                      });
+                                    },
+                                    child: Icon(
+                                      CupertinoIcons.xmark_circle_fill,
+                                      size: 16,
+                                      color: secondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                  ] else ...[
                     GlassButton.custom(
                       onTap: () {
                         const url =
@@ -146,7 +350,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           context: sheetCtx,
                           title: 'CUSTOM.md Guide',
                           message:
-                              'Copied repo guide link to clipboard:\n$url\n\nFormat:\n{\n  "version": 1,\n  "games": {\n    "impostor": ["Word | Sus | Hint"]\n  }\n}',
+                              'Copied repo guide link to clipboard:\n$url',
                           showCancelButton: false,
                           actions: [
                             GlassConfirmationDialogAction(
@@ -163,17 +367,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       style: GlassButtonStyle.filled,
                       tintColor: LokalTheme.blue,
                       child: const Text(
-                        'Copy & View CUSTOM.md Link',
+                        'Copy CUSTOM.md Guide Link',
                         style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
                             color: LokalTheme.blue),
                       ),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
                     CupertinoTextField(
                       controller: jsonCtrl,
-                      maxLines: 7,
+                      maxLines: 8,
                       placeholder: '{"version": 1, "games": {...}}',
                       placeholderStyle: TextStyle(color: secondary),
                       style: TextStyle(color: primary, fontSize: 13),
@@ -189,16 +393,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           style: const TextStyle(
                               fontSize: 12.5, color: LokalTheme.red)),
                     ],
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
                     GlassButton.custom(
-                      onTap: importJson,
+                      onTap: () => setSheet(() => applyJson()),
                       width: double.infinity,
                       height: 50,
                       shape: LokalTheme.btnShape,
                       style: GlassButtonStyle.prominent,
                       tintColor: LokalTheme.blue,
                       child: const Text(
-                        'Import Master JSON',
+                        'Apply & Save JSON',
                         style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
@@ -206,12 +410,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                   ],
-                ),
+                ],
               ),
-            );
-          },
-        );
-      },
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -984,17 +1188,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                     color: LokalTheme.secondaryText(ctx)),
                               ),
                               GlassListTile(
-                                onTap: () => _openImportCustomJson(ctx),
+                                onTap: () =>
+                                    _openCustomWordlistsSheet(ctx, p, update),
                                 leading: const Icon(
                                     CupertinoIcons.doc_text_fill,
                                     size: 18,
                                     color: LokalTheme.orange),
-                                title: Text('Import Custom JSON',
+                                title: Text('Import Custom Wordlists',
                                     style: TextStyle(
                                         fontWeight: FontWeight.w600,
                                         color: LokalTheme.primaryText(ctx))),
                                 subtitle: Text(
-                                  'Import master JSON & view CUSTOM.md guide',
+                                  'Add manually or via Master JSON (synced)',
                                   style: TextStyle(
                                       fontSize: 12,
                                       color: LokalTheme.secondaryText(ctx)),
@@ -1002,6 +1207,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 trailing: Icon(CupertinoIcons.chevron_right,
                                     size: 15,
                                     color: LokalTheme.secondaryText(ctx)),
+                              ),
+                              _switchTile(
+                                icon: CupertinoIcons.layers_alt_fill,
+                                iconColor: LokalTheme.purple,
+                                title: 'Replace Built-in Words',
+                                subtitle:
+                                    'Use only your custom pack when a game has custom words',
+                                value: p.customWordsReplaceBuiltIn,
+                                primary: LokalTheme.primaryText(ctx),
+                                secondary: LokalTheme.secondaryText(ctx),
+                                onChanged: (v) => update(
+                                    p.copyWith(customWordsReplaceBuiltIn: v)),
                               ),
                               GlassListTile(
                                 onTap: () {
@@ -1077,11 +1294,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             style: TextStyle(color: secondary)),
                       ),
                       GlassListTile(
+                        onTap: () => _openUpdaterSheet(context),
                         leading: Icon(CupertinoIcons.tag_fill,
-                            size: 18, color: secondary),
+                            size: 18, color: LokalTheme.blue),
                         title:
                             Text('Version', style: TextStyle(color: primary)),
-                        trailing: Text('1.0.1 · Free & Ad-Free',
+                        subtitle: Text(
+                          'Tap to check for updates',
+                          style: TextStyle(fontSize: 12, color: secondary),
+                        ),
+                        trailing: Text('1.1.0',
                             style: TextStyle(color: secondary)),
                       ),
                     ],
@@ -1091,6 +1313,226 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  void _openUpdaterSheet(BuildContext context) {
+    Future<UpdateCheckResult> checkFuture =
+        ReleaseUpdateService.checkManually();
+
+    GlassModalSheet.show(
+      context: context,
+      surfaceStyle: GlassSurfaceStyle.solid,
+      initialState: GlassSheetState.half,
+      builder: (ctx) => StatefulBuilder(
+        builder: (sheetCtx, setSheet) {
+          final primary = LokalTheme.primaryText(sheetCtx);
+          final secondary = LokalTheme.secondaryText(sheetCtx);
+          final card = LokalTheme.cardElevated(sheetCtx);
+          final border = LokalTheme.border(sheetCtx);
+
+          return InheritedGlassSurfaceStyle(
+            surfaceStyle: GlassSurfaceStyle.solid,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+              child: FutureBuilder<UpdateCheckResult>(
+                future: checkFuture,
+                builder: (_, snap) {
+                  final waiting =
+                      snap.connectionState != ConnectionState.done;
+                  final result = snap.data;
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 40,
+                          height: 4,
+                          margin: const EdgeInsets.only(bottom: 14),
+                          decoration: BoxDecoration(
+                            color: secondary.withValues(alpha: 0.35),
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                        ),
+                      ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'LOKAL Lite Updater',
+                              style: TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w700,
+                                color: primary,
+                              ),
+                            ),
+                          ),
+                          GlassIconButton(
+                            icon: const Icon(CupertinoIcons.xmark, size: 17),
+                            onPressed: () => Navigator.of(sheetCtx).pop(),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(18),
+                        decoration: BoxDecoration(
+                          color: card,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: border),
+                        ),
+                        child: waiting
+                            ? Row(
+                                children: [
+                                  const CupertinoActivityIndicator(),
+                                  const SizedBox(width: 12),
+                                  Text(
+                                    'Checking GitHub Releases…',
+                                    style: TextStyle(
+                                        fontSize: 15, color: primary),
+                                  ),
+                                ],
+                              )
+                            : result == null ||
+                                    result.status == UpdateCheckStatus.error
+                                ? Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Could not check for updates',
+                                        style: TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w700,
+                                          color: LokalTheme.orange,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        result?.error ??
+                                            'Please check your internet connection.',
+                                        style: TextStyle(
+                                            fontSize: 13.5, color: secondary),
+                                      ),
+                                    ],
+                                  )
+                                : result.status ==
+                                        UpdateCheckStatus.updateAvailable
+                                    ? Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Update Available: ${result.update!.version}',
+                                            style: const TextStyle(
+                                              fontSize: 17,
+                                              fontWeight: FontWeight.w700,
+                                              color: LokalTheme.green,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            'Installed: v${result.currentVersion}',
+                                            style: TextStyle(
+                                                fontSize: 13,
+                                                color: secondary),
+                                          ),
+                                          if (result
+                                              .update!.notes.isNotEmpty) ...[
+                                            const SizedBox(height: 10),
+                                            Text(
+                                              result.update!.notes,
+                                              maxLines: 6,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                  fontSize: 13,
+                                                  height: 1.4,
+                                                  color: primary),
+                                            ),
+                                          ],
+                                        ],
+                                      )
+                                    : Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          const Text(
+                                            'LOKAL Lite is up to date',
+                                            style: TextStyle(
+                                              fontSize: 17,
+                                              fontWeight: FontWeight.w700,
+                                              color: LokalTheme.green,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            'Installed version: v${result.currentVersion}',
+                                            style: TextStyle(
+                                                fontSize: 13,
+                                                color: secondary),
+                                          ),
+                                        ],
+                                      ),
+                      ),
+                      const SizedBox(height: 16),
+                      if (!waiting &&
+                          result?.status == UpdateCheckStatus.updateAvailable)
+                        GlassButton.custom(
+                          onTap: () async {
+                            await Clipboard.setData(ClipboardData(
+                                text: result!.update!.url.toString()));
+                            if (sheetCtx.mounted) {
+                              GlassToast.show(sheetCtx,
+                                  message:
+                                      'Release link copied to clipboard.');
+                            }
+                          },
+                          width: double.infinity,
+                          height: 50,
+                          shape: LokalTheme.btnShape,
+                          style: GlassButtonStyle.prominent,
+                          tintColor: LokalTheme.green,
+                          child: Text(
+                            'Copy ${result!.update!.version} Link',
+                            style: const TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w600,
+                              color: CupertinoColors.white,
+                            ),
+                          ),
+                        )
+                      else if (!waiting)
+                        GlassButton.custom(
+                          onTap: () {
+                            setSheet(() {
+                              checkFuture =
+                                  ReleaseUpdateService.checkManually();
+                            });
+                          },
+                          width: double.infinity,
+                          height: 48,
+                          shape: LokalTheme.btnShape,
+                          style: GlassButtonStyle.filled,
+                          tintColor: LokalTheme.blue,
+                          child: const Text(
+                            'Check Again',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: LokalTheme.blue,
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          );
+        },
       ),
     );
   }

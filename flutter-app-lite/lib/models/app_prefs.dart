@@ -60,6 +60,8 @@ class UserPrefs {
   final bool largeCardText;
   final bool usePlayerList;
   final bool randomizePlayerList;
+  final bool customWordsReplaceBuiltIn;
+  final bool showDevFpsBanner;
   final bool devOptionsUnlocked;
   final Map<String, List<String>> customWordLists;
   final List<PlayerListGroup> playerLists;
@@ -85,6 +87,8 @@ class UserPrefs {
     this.largeCardText = false,
     this.usePlayerList = false,
     this.randomizePlayerList = false,
+    this.customWordsReplaceBuiltIn = false,
+    this.showDevFpsBanner = false,
     this.devOptionsUnlocked = false,
     this.customWordLists = const {},
     this.playerLists = const [],
@@ -92,6 +96,19 @@ class UserPrefs {
     this.favoriteGameIds = const [],
     this.savedQupidPrompts = const [],
   });
+
+  /// Resolves word/prompt pools by mixing or replacing built-in entries
+  /// with any custom entries configured for [gameId].
+  List<String> resolveWords(String gameId, List<String> builtIn) {
+    final custom = customWordLists[gameId]
+            ?.map((e) => e.trim())
+            .where((e) => e.isNotEmpty)
+            .toList() ??
+        const <String>[];
+    if (custom.isEmpty) return builtIn;
+    if (customWordsReplaceBuiltIn) return custom;
+    return [...custom, ...builtIn];
+  }
 
   UserPrefs copyWith({
     bool? onboardingDone,
@@ -111,6 +128,8 @@ class UserPrefs {
     bool? largeCardText,
     bool? usePlayerList,
     bool? randomizePlayerList,
+    bool? customWordsReplaceBuiltIn,
+    bool? showDevFpsBanner,
     bool? devOptionsUnlocked,
     Map<String, List<String>>? customWordLists,
     List<PlayerListGroup>? playerLists,
@@ -136,6 +155,9 @@ class UserPrefs {
       largeCardText: largeCardText ?? this.largeCardText,
       usePlayerList: usePlayerList ?? this.usePlayerList,
       randomizePlayerList: randomizePlayerList ?? this.randomizePlayerList,
+      customWordsReplaceBuiltIn:
+          customWordsReplaceBuiltIn ?? this.customWordsReplaceBuiltIn,
+      showDevFpsBanner: showDevFpsBanner ?? this.showDevFpsBanner,
       devOptionsUnlocked: devOptionsUnlocked ?? this.devOptionsUnlocked,
       customWordLists: customWordLists ?? this.customWordLists,
       playerLists: playerLists ?? this.playerLists,
@@ -165,6 +187,8 @@ class PrefsStore {
   static const _kLargeCardText = 'lokal_large_card_text';
   static const _kUsePlayerList = 'lokal_use_player_list';
   static const _kRandomizePlayerList = 'lokal_randomize_player_list';
+  static const _kCustomReplace = 'lokal_custom_replace';
+  static const _kDevFpsBanner = 'lokal_dev_fps_banner';
   static const _kDevUnlocked = 'lokal_dev_unlocked';
   static const _kCustomWordLists = 'lokal_custom_word_lists';
   static const _kPlayerLists = 'lokal_player_lists';
@@ -232,6 +256,8 @@ class PrefsStore {
       largeCardText: _sp.getBool(_kLargeCardText) ?? false,
       usePlayerList: _sp.getBool(_kUsePlayerList) ?? false,
       randomizePlayerList: _sp.getBool(_kRandomizePlayerList) ?? false,
+      customWordsReplaceBuiltIn: _sp.getBool(_kCustomReplace) ?? false,
+      showDevFpsBanner: _sp.getBool(_kDevFpsBanner) ?? false,
       devOptionsUnlocked: _sp.getBool(_kDevUnlocked) ?? false,
       customWordLists: customWords,
       playerLists: lists,
@@ -259,6 +285,8 @@ class PrefsStore {
     await _sp.setBool(_kLargeCardText, prefs.largeCardText);
     await _sp.setBool(_kUsePlayerList, prefs.usePlayerList);
     await _sp.setBool(_kRandomizePlayerList, prefs.randomizePlayerList);
+    await _sp.setBool(_kCustomReplace, prefs.customWordsReplaceBuiltIn);
+    await _sp.setBool(_kDevFpsBanner, prefs.showDevFpsBanner);
     await _sp.setBool(_kDevUnlocked, prefs.devOptionsUnlocked);
     await _sp.setString(_kCustomWordLists, jsonEncode(prefs.customWordLists));
     await _sp.setString(

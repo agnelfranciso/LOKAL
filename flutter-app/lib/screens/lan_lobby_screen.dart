@@ -106,13 +106,29 @@ class _LanLobbyScreenState extends State<LanLobbyScreen> {
     _handleGameStarted();
   }
 
+  bool _leaving = false;
+
   Future<void> _leaveOrClose() async {
-    if (widget.lanSession.isServer &&
-        widget.lanSession.isHost &&
-        widget.lanSession.handoffHostToNextPlayer()) {
-      if (mounted) Navigator.of(context).pop();
-      return;
-    }
+    if (_leaving || !mounted) return;
+    final isHost = widget.lanSession.isHost;
+    var confirmed = false;
+    await showGlassConfirmationDialog(
+      context: context,
+      title: isHost ? 'Close LAN Room?' : 'Leave LAN Room?',
+      message: isHost
+          ? 'Leaving will immediately close the LAN server and disconnect all players.'
+          : 'Are you sure you want to leave this LAN room?',
+      actions: [
+        GlassConfirmationDialogAction(
+          label: isHost ? 'Close Room' : 'Leave Room',
+          isDestructive: isHost,
+          isPrimary: !isHost,
+          onPressed: () => confirmed = true,
+        ),
+      ],
+    );
+    if (!confirmed || !mounted) return;
+    _leaving = true;
     await widget.lanSession.leaveOrClose();
     if (mounted) Navigator.of(context).pop();
   }
@@ -131,8 +147,13 @@ class _LanLobbyScreenState extends State<LanLobbyScreen> {
         .replaceAllMapped(RegExp(r'(.{4})'), (match) => '${match[1]} ')
         .trim();
 
-    return CupertinoPageScaffold(
-      backgroundColor: LokalTheme.bg(context),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _leaveOrClose();
+      },
+      child: CupertinoPageScaffold(
+        backgroundColor: LokalTheme.bg(context),
       child: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -475,7 +496,7 @@ class _LanLobbyScreenState extends State<LanLobbyScreen> {
                         style: GlassButtonStyle.filled,
                         tintColor: LokalTheme.red,
                         child: Text(
-                          isHost ? 'Transfer Host & Leave' : 'Leave Room',
+                          isHost ? 'Close Room' : 'Leave Room',
                           style: const TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
@@ -491,6 +512,7 @@ class _LanLobbyScreenState extends State<LanLobbyScreen> {
           ),
         ),
       ),
+    ),
     );
   }
 }

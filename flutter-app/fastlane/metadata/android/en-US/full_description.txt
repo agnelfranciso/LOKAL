@@ -1,0 +1,8 @@
+LOKAL is a free, open-source offline party game suite with 47 built-in games across Social Deduction, Party & Group, Game Night Classics, and Date Night categories.
+
+Play on a single phone (pass-and-play) or connect nearby phones over local Wi-Fi or hotspot using a 4-character room code—with zero internet, zero accounts, zero ads, and AES-GCM encrypted LAN state.
+
+Highlights:
+* 47 party games including Impostor (Classic, Sus & Timer), Werewolf/Mafia, Spy, Murder, Fake It, Fact Impostor, Reverse Singing, Tabuu, On A Scale, Secret Suitcase, Majority Rules, Know Your Friend, Steady Hands, Who Wrote That, Unique Answers, and How Long Can You Go.
+* Saved Player Lists with randomized turn order and Family Safe Mode.
+* Built-in Custom Pack Editor and JSON import/export synced from the LAN host.

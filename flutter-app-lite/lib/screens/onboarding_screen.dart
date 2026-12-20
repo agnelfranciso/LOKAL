@@ -1,5 +1,5 @@
 import 'package:flutter/cupertino.dart';
-import 'package:lokal_lite/widgets/lite_glass_compat.dart';
+import '../widgets/lite_glass_compat.dart';
 import '../models/app_prefs.dart';
 import '../theme/lokal_theme.dart';
 
@@ -73,6 +73,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
     return CupertinoPageScaffold(
       backgroundColor: bg,
+      resizeToAvoidBottomInset: false,
       child: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

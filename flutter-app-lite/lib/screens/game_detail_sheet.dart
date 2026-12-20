@@ -147,10 +147,21 @@ Future<void> showGameDetailSheet({
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 760),
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 32),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      Center(
+                        child: Container(
+                          width: 40,
+                          height: 4,
+                          margin: const EdgeInsets.only(bottom: 14),
+                          decoration: BoxDecoration(
+                            color: secondary.withValues(alpha: 0.35),
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                        ),
+                      ),
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -371,7 +382,7 @@ Future<void> showGameDetailSheet({
                                         Text(
                                           hostPublic
                                               ? 'Visible in Join tab on this Wi-Fi'
-                                              : 'Private · Share the long room key',
+                                              : 'Private · Share the 4-char room code',
                                           style: TextStyle(
                                               fontSize: 12, color: secondary),
                                         ),

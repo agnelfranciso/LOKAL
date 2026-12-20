@@ -3,7 +3,7 @@ import 'dart:math';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
-import '../../data/prompts_classics.dart';
+import '../../data/shared_prompts.dart';
 import '../../models/app_prefs.dart';
 import '../../models/game_catalog.dart';
 import '../../models/player.dart';
@@ -40,11 +40,6 @@ class _ActivityGameScreenState extends State<ActivityGameScreen> {
   bool _finished = false;
 
   static const _modes = ['Describe (No Saying Word)', 'Act It Out', 'One-Word Clue'];
-  late final List<String> _pool = [
-    ...ClassicsData.tiltDecks['Act It Out']!,
-    ...ClassicsData.tiltDecks['Animals']!,
-    ...ClassicsData.tiltDecks['Movies & TV']!,
-  ];
 
   @override
   void initState() {
@@ -60,7 +55,9 @@ class _ActivityGameScreenState extends State<ActivityGameScreen> {
   }
 
   void _pickChallenge() {
-    _word = _pool[_rng.nextInt(_pool.length)];
+    final pool =
+        widget.prefs.resolveWords('activity', SharedPrompts.actingWords);
+    _word = pool[_rng.nextInt(pool.length)];
     _mode = _modes[_round % _modes.length];
     _pointsValue = [3, 4, 5][_rng.nextInt(3)];
   }

@@ -116,6 +116,7 @@ class _PassPlaySetupScreenState extends State<PassPlaySetupScreen> {
 
     return CupertinoPageScaffold(
       backgroundColor: LokalTheme.bg(context),
+      resizeToAvoidBottomInset: false,
       child: SafeArea(
         child: Column(
           children: [

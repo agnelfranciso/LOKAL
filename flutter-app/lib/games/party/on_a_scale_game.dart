@@ -2,18 +2,13 @@ import 'dart:math';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import '../../data/shared_prompts.dart';
 import '../../models/app_prefs.dart';
 import '../../models/game_catalog.dart';
 import '../../models/player.dart';
 import '../../services/lan_session.dart';
 import '../../theme/lokal_theme.dart';
 import '../../widgets/lokal_widgets.dart';
-
-class _ScaleSpectrum {
-  final String left;
-  final String right;
-  const _ScaleSpectrum(this.left, this.right);
-}
 
 class OnAScaleGameScreen extends StatefulWidget {
   final GameInfo game;
@@ -39,23 +34,10 @@ class _OnAScaleGameScreenState extends State<OnAScaleGameScreen> {
   int _psychicIdx = 0;
   int _round = 1;
   int get _maxRounds => _players.length.clamp(3, 6);
-  late _ScaleSpectrum _spectrum;
+  late ScaleSpectrumData _spectrum;
   int _target = 5;
   double _guess = 5.0;
   String _phase = 'peek'; // peek, guess, reveal, end
-
-  static const _spectrums = [
-    _ScaleSpectrum('Cold', 'Hot'),
-    _ScaleSpectrum('Harmless', 'Dangerous'),
-    _ScaleSpectrum('Cheap', 'Luxury'),
-    _ScaleSpectrum('Underrated', 'Overrated'),
-    _ScaleSpectrum('Green Flag', 'Red Flag'),
-    _ScaleSpectrum('Quiet', 'Loud'),
-    _ScaleSpectrum('Normal Pet', 'Weird Pet'),
-    _ScaleSpectrum('Snack', 'Full Meal'),
-    _ScaleSpectrum('Boring Job', 'Dream Job'),
-    _ScaleSpectrum('Easy to Lose', 'Impossible to Lose'),
-  ];
 
   bool get isLan => widget.lanSession != null && widget.lanSession!.isActive;
   bool get isHost => !isLan || widget.lanSession!.isHost;
@@ -117,7 +99,8 @@ class _OnAScaleGameScreenState extends State<OnAScaleGameScreen> {
   }
 
   void _dealScale() {
-    _spectrum = _spectrums[_rng.nextInt(_spectrums.length)];
+    const spectrums = SharedPrompts.onAScaleSpectrums;
+    _spectrum = spectrums[_rng.nextInt(spectrums.length)];
     _target = _rng.nextInt(10) + 1;
     _guess = 5.0;
     _phase = isLan ? 'guess' : 'peek';

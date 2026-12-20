@@ -4,13 +4,33 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 class ReleaseUpdateInfo {
   final String version;
   final Uri url;
+  final String notes;
 
-  const ReleaseUpdateInfo({required this.version, required this.url});
+  const ReleaseUpdateInfo({
+    required this.version,
+    required this.url,
+    this.notes = '',
+  });
+}
+
+enum UpdateCheckStatus { upToDate, updateAvailable, error }
+
+class UpdateCheckResult {
+  final UpdateCheckStatus status;
+  final String currentVersion;
+  final ReleaseUpdateInfo? update;
+  final String? error;
+
+  const UpdateCheckResult({
+    required this.status,
+    required this.currentVersion,
+    this.update,
+    this.error,
+  });
 }
 
 bool isLaterStableVersion(String releaseTag, String currentVersion) {
@@ -26,28 +46,26 @@ class ReleaseUpdateService {
   );
   static const currentVersion = String.fromEnvironment(
     'LOKAL_VERSION',
-    defaultValue: '1.0.3',
+    defaultValue: '1.2.0',
   );
-  static const _lastCheckedKey = 'release_update_last_checked_ms';
-  static const _checkInterval = Duration(days: 1);
   static final _latestReleaseUri =
       Uri.https('api.github.com', '/repos/agnelfranciso/LOKAL/releases/latest');
 
   static Future<ReleaseUpdateInfo?> checkForUpdate() async {
-    if (!_enabled) return null;
+    final res = await checkManually();
+    return res.status == UpdateCheckStatus.updateAvailable ? res.update : null;
+  }
+
+  static Future<UpdateCheckResult> checkManually() async {
+    if (!_enabled) {
+      return const UpdateCheckResult(
+        status: UpdateCheckStatus.upToDate,
+        currentVersion: currentVersion,
+      );
+    }
 
     HttpClient? client;
     try {
-      final preferences = await SharedPreferences.getInstance();
-      final now = DateTime.now().toUtc();
-      final lastChecked = preferences.getInt(_lastCheckedKey);
-      if (lastChecked != null &&
-          now.millisecondsSinceEpoch - lastChecked <
-              _checkInterval.inMilliseconds) {
-        return null;
-      }
-      await preferences.setInt(_lastCheckedKey, now.millisecondsSinceEpoch);
-
       client = HttpClient()
         ..connectionTimeout = const Duration(seconds: 8)
         ..userAgent = 'LOKAL Lite Android update check';
@@ -55,7 +73,12 @@ class ReleaseUpdateService {
       request.headers
           .set(HttpHeaders.acceptHeader, 'application/vnd.github+json');
       final response = await request.close();
-      if (response.statusCode == HttpStatus.notFound) return null;
+      if (response.statusCode == HttpStatus.notFound) {
+        return const UpdateCheckResult(
+          status: UpdateCheckStatus.upToDate,
+          currentVersion: currentVersion,
+        );
+      }
       if (response.statusCode != HttpStatus.ok) {
         throw HttpException(
           'GitHub Releases returned HTTP ${response.statusCode}.',
@@ -72,11 +95,19 @@ class ReleaseUpdateService {
         throw const FormatException('GitHub Releases returned invalid data.');
       }
       if (decoded['draft'] == true || decoded['prerelease'] == true) {
-        return null;
+        return const UpdateCheckResult(
+          status: UpdateCheckStatus.upToDate,
+          currentVersion: currentVersion,
+        );
       }
 
       final tag = decoded['tag_name']?.toString() ?? '';
-      if (!isLaterStableVersion(tag, currentVersion)) return null;
+      if (!isLaterStableVersion(tag, currentVersion)) {
+        return const UpdateCheckResult(
+          status: UpdateCheckStatus.upToDate,
+          currentVersion: currentVersion,
+        );
+      }
 
       final parsedUrl = Uri.tryParse(decoded['html_url']?.toString() ?? '');
       final releaseUrl = parsedUrl != null &&
@@ -88,22 +119,51 @@ class ReleaseUpdateService {
               'github.com',
               '/agnelfranciso/LOKAL/releases/tag/${Uri.encodeComponent(tag)}',
             );
-      return ReleaseUpdateInfo(version: tag, url: releaseUrl);
+      final notes = decoded['body']?.toString().trim() ?? '';
+      return UpdateCheckResult(
+        status: UpdateCheckStatus.updateAvailable,
+        currentVersion: currentVersion,
+        update: ReleaseUpdateInfo(
+          version: tag,
+          url: releaseUrl,
+          notes: notes,
+        ),
+      );
     } on SocketException catch (error) {
       debugPrint('LOKAL Lite release check failed: $error');
-      return null;
+      return const UpdateCheckResult(
+        status: UpdateCheckStatus.error,
+        currentVersion: currentVersion,
+        error: 'No internet connection.',
+      );
     } on TimeoutException catch (error) {
       debugPrint('LOKAL Lite release check timed out: $error');
-      return null;
+      return const UpdateCheckResult(
+        status: UpdateCheckStatus.error,
+        currentVersion: currentVersion,
+        error: 'Update check timed out.',
+      );
     } on HttpException catch (error) {
       debugPrint('LOKAL Lite release check failed: $error');
-      return null;
+      return UpdateCheckResult(
+        status: UpdateCheckStatus.error,
+        currentVersion: currentVersion,
+        error: error.message,
+      );
     } on FormatException catch (error) {
       debugPrint('LOKAL Lite release response was invalid: $error');
-      return null;
+      return const UpdateCheckResult(
+        status: UpdateCheckStatus.error,
+        currentVersion: currentVersion,
+        error: 'Invalid response from GitHub.',
+      );
     } on PlatformException catch (error) {
-      debugPrint('LOKAL Lite could not read update-check preferences: $error');
-      return null;
+      debugPrint('LOKAL Lite release check could not read app metadata: $error');
+      return const UpdateCheckResult(
+        status: UpdateCheckStatus.error,
+        currentVersion: currentVersion,
+        error: 'Could not read app version.',
+      );
     } finally {
       client?.close(force: true);
     }

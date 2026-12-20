@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
-import 'package:lokal_lite/widgets/lite_glass_compat.dart';
+import '../../widgets/lite_glass_compat.dart';
 import '../../data/prompts_party.dart';
 import '../../models/app_prefs.dart';
 import '../../models/game_catalog.dart';
@@ -76,8 +76,9 @@ class _HotBombGameScreenState extends State<HotBombGameScreen> {
         }
       }
     }
-    _category = PartyData
-        .hotBombCategories[_rng.nextInt(PartyData.hotBombCategories.length)];
+    final categories =
+        widget.prefs.resolveWords('hot_bomb', PartyData.hotBombCategories);
+    _category = categories[_rng.nextInt(categories.length)];
     _previousFuseSeconds = nextHotBombFuseSeconds(
       _rng,
       previousFuseWasShort:
