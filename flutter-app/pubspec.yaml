@@ -1,7 +1,7 @@
 name: lokal
 description: LOKAL — Free offline LAN & pass-and-play party game suite with iOS 27 Liquid Glass UI.
 publish_to: 'none'
-version: 1.0.3+4
+version: 1.1.0+5
 
 environment:
   sdk: '>=3.5.0 <4.0.0'
