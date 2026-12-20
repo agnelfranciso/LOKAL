@@ -130,6 +130,7 @@ class _LokalAppState extends State<LokalApp> {
   final LanSession _lanSession = LanSession();
 
   int _slowFrameStreak = 0;
+  bool _pendingReduceMotion = false;
 
   @override
   void initState() {
@@ -140,13 +141,18 @@ class _LokalAppState extends State<LokalApp> {
   }
 
   void _onFrameTimings(List<FrameTiming> timings) {
-    if (!mounted || _prefs.reduceMotion) return;
+    if (!mounted || _prefs.reduceMotion || _pendingReduceMotion) return;
     for (final t in timings) {
       if (t.totalSpan.inMilliseconds > 28) {
         _slowFrameStreak++;
         if (_slowFrameStreak >= 4) {
           _slowFrameStreak = 0;
-          _updatePrefs(_prefs.copyWith(reduceMotion: true));
+          _pendingReduceMotion = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            _pendingReduceMotion = false;
+            if (!mounted || _prefs.reduceMotion) return;
+            _updatePrefs(_prefs.copyWith(reduceMotion: true));
+          });
           break;
         }
       } else {
@@ -157,12 +163,14 @@ class _LokalAppState extends State<LokalApp> {
 
   @override
   void dispose() {
+    SchedulerBinding.instance.removeTimingsCallback(_onFrameTimings);
     _lanSession.leaveOrClose();
     _lanSession.dispose();
     super.dispose();
   }
 
   Future<void> _updatePrefs(UserPrefs next) async {
+    if (!mounted) return;
     setState(() => _prefs = next);
     await widget.store.save(next);
   }
