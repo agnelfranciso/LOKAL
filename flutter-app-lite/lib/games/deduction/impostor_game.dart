@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
-import 'package:lokal_lite/widgets/lite_glass_compat.dart';
+import '../../widgets/lite_glass_compat.dart';
 import '../../data/prompts_deduction.dart';
 import '../../models/app_prefs.dart';
 import '../../models/game_catalog.dart';
@@ -19,6 +19,7 @@ class ImpostorGameScreen extends StatefulWidget {
   final List<Player> players;
   final UserPrefs prefs;
   final LanSession? lanSession;
+  final bool forceTimerMode;
 
   const ImpostorGameScreen({
     super.key,
@@ -26,6 +27,7 @@ class ImpostorGameScreen extends StatefulWidget {
     required this.players,
     required this.prefs,
     this.lanSession,
+    this.forceTimerMode = false,
   });
 
   @override
@@ -60,6 +62,8 @@ class _ImpostorGameScreenState extends State<ImpostorGameScreen> {
   @override
   void initState() {
     super.initState();
+    _useTimer = widget.forceTimerMode;
+    _timerSeconds = widget.forceTimerMode ? 60 : 90;
     _players = widget.players.map((p) => p.copyWith()).toList();
     if (isLan) {
       final configuredMode =

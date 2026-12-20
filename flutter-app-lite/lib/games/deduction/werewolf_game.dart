@@ -1,6 +1,6 @@
 import 'dart:math';
 import 'package:flutter/cupertino.dart';
-import 'package:lokal_lite/widgets/lite_glass_compat.dart';
+import '../../widgets/lite_glass_compat.dart';
 import '../../models/app_prefs.dart';
 import '../../models/game_catalog.dart';
 import '../../models/player.dart';
@@ -282,47 +282,64 @@ class _WerewolfGameScreenState extends State<WerewolfGameScreen> {
   }
 
   Widget _buildSetup(Color primary, Color secondary) {
-    return Padding(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'THEME',
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.7,
-              color: secondary,
-            ),
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        physics: const BouncingScrollPhysics(),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: (constraints.maxHeight - 40).clamp(0.0, double.infinity),
           ),
-          const SizedBox(height: 10),
-          GlassSegmentedControl(
-            segments: const [
-              GlassSegment(label: 'Werewolf'),
-              GlassSegment(label: 'Mafia'),
-            ],
-            selectedIndex: _mafiaTheme ? 1 : 0,
-            onSegmentSelected: (idx) => setState(() => _mafiaTheme = idx == 1),
-          ),
-          const Spacer(),
-          GlassButton.custom(
-            onTap: _dealRoles,
-            width: double.infinity,
-            height: 52,
-            shape: LokalTheme.btnShape,
-            style: GlassButtonStyle.prominent,
-            tintColor: widget.game.accent,
-            child: const Text(
-              'Deal Secret Roles',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: CupertinoColors.white,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'THEME',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.7,
+                      color: secondary,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  GlassSegmentedControl(
+                    segments: const [
+                      GlassSegment(label: 'Werewolf'),
+                      GlassSegment(label: 'Mafia'),
+                    ],
+                    selectedIndex: _mafiaTheme ? 1 : 0,
+                    onSegmentSelected: (idx) =>
+                        setState(() => _mafiaTheme = idx == 1),
+                  ),
+                ],
               ),
-            ),
+              const SizedBox(height: 24),
+              GlassButton.custom(
+                onTap: _dealRoles,
+                width: double.infinity,
+                height: 52,
+                shape: LokalTheme.btnShape,
+                style: GlassButtonStyle.prominent,
+                tintColor: widget.game.accent,
+                child: const Text(
+                  'Deal Secret Roles',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: CupertinoColors.white,
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -599,59 +616,68 @@ class _WerewolfGameScreenState extends State<WerewolfGameScreen> {
   ) {
     final report =
         pub != null ? pub['dawnReport']?.toString() ?? '' : _dawnReport;
-    return Padding(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: card,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: border),
-            ),
-            child: Column(
-              children: [
-                const Icon(CupertinoIcons.sun_max_fill,
-                    size: 46, color: LokalTheme.orange),
-                const SizedBox(height: 14),
-                Text('Dawn Breaks',
-                    style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w700,
-                        color: primary)),
-                const SizedBox(height: 8),
-                Text(report,
-                    textAlign: TextAlign.center,
-                    style:
-                        TextStyle(fontSize: 16, height: 1.4, color: secondary)),
-              ],
-            ),
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        physics: const BouncingScrollPhysics(),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: (constraints.maxHeight - 40).clamp(0.0, double.infinity),
           ),
-          const SizedBox(height: 24),
-          if (isHost)
-            GlassButton.custom(
-              onTap: () {
-                _phase = 'day_vote';
-                if (isLan) _syncLan();
-                setState(() {});
-              },
-              width: double.infinity,
-              height: 52,
-              shape: LokalTheme.btnShape,
-              style: GlassButtonStyle.prominent,
-              tintColor: widget.game.accent,
-              child: const Text(
-                'Debate & Vote Someone Out',
-                style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: CupertinoColors.white),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: card,
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(color: border),
+                ),
+                child: Column(
+                  children: [
+                    const Icon(CupertinoIcons.sun_max_fill,
+                        size: 46, color: LokalTheme.orange),
+                    const SizedBox(height: 14),
+                    Text('Dawn Breaks',
+                        style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w700,
+                            color: primary)),
+                    const SizedBox(height: 8),
+                    Text(report,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                            fontSize: 16, height: 1.4, color: secondary)),
+                  ],
+                ),
               ),
-            ),
-        ],
+              const SizedBox(height: 24),
+              if (isHost)
+                GlassButton.custom(
+                  onTap: () {
+                    _phase = 'day_vote';
+                    if (isLan) _syncLan();
+                    setState(() {});
+                  },
+                  width: double.infinity,
+                  height: 52,
+                  shape: LokalTheme.btnShape,
+                  style: GlassButtonStyle.prominent,
+                  tintColor: widget.game.accent,
+                  child: const Text(
+                    'Debate & Vote Someone Out',
+                    style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: CupertinoColors.white),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }

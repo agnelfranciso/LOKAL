@@ -1,7 +1,7 @@
 import 'dart:math';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
-import 'package:lokal_lite/widgets/lite_glass_compat.dart';
+import '../../widgets/lite_glass_compat.dart';
 import '../../models/app_prefs.dart';
 import '../../models/game_catalog.dart';
 import '../../models/player.dart';
@@ -162,7 +162,7 @@ class _MurderGameScreenState extends State<MurderGameScreen> {
   void _checkMurdererWin() {
     final livingCivilians =
         _players.where((p) => p.isAlive && p.id != _murdererId).length;
-    if (livingCivilians == 0) {
+    if (livingCivilians <= (_players.length >= 3 ? 1 : 0)) {
       _winner = 'Murderer Wins!';
       _players.firstWhere((p) => p.id == _murdererId).score += 2;
       _phase = 'result';

@@ -3,14 +3,18 @@ import '../models/app_prefs.dart';
 import '../models/game_catalog.dart';
 import '../models/player.dart';
 import '../services/lan_session.dart';
+import 'classics/activity_game.dart';
 import 'classics/charades_game.dart';
 import 'classics/comedy_god_game.dart';
+import 'classics/dont_say_same_game.dart';
 import 'classics/fake_story_game.dart';
 import 'classics/fast_money_game.dart';
 import 'classics/go_big_game.dart';
 import 'classics/mirror_mirror_game.dart';
+import 'classics/tabuu_game.dart';
 import 'classics/ten_tangle_game.dart';
 import 'classics/tilt_it_game.dart';
+import 'classics/twit_game.dart';
 import 'classics/who_am_i_game.dart';
 import 'classics/wrong_answers_only_game.dart';
 import 'deduction/fact_impostor_game.dart';
@@ -19,9 +23,13 @@ import 'deduction/impostor_game.dart';
 import 'deduction/murder_game.dart';
 import 'deduction/spy_game.dart';
 import 'deduction/werewolf_game.dart';
+import 'party/chosen_one_game.dart';
 import 'party/hot_bomb_game.dart';
 import 'party/letterburg_game.dart';
+import 'party/on_a_scale_game.dart';
+import 'party/party_mode_game.dart';
 import 'party/prompt_deck_games.dart';
+import 'party/reverse_singing_game.dart';
 import 'party/secret_suitcase_game.dart';
 import 'party/touchdown_game.dart';
 import 'party/twenty_challenge_game.dart';
@@ -76,6 +84,12 @@ class GameLauncher {
       // Social Deduction
       'impostor' => ImpostorGameScreen(
           game: game, players: players, prefs: prefs, lanSession: lanSession),
+      'timer_impostor' => ImpostorGameScreen(
+          game: game,
+          players: players,
+          prefs: prefs,
+          lanSession: lanSession,
+          forceTimerMode: true),
       'werewolf' => WerewolfGameScreen(
           game: game, players: players, prefs: prefs, lanSession: lanSession),
       'spy' => SpyGameScreen(
@@ -99,6 +113,14 @@ class GameLauncher {
         TouchdownGameScreen(game: game, players: players, prefs: prefs),
       'secret_suitcase' => SecretSuitcaseGameScreen(
           game: game, players: players, prefs: prefs, lanSession: lanSession),
+      'reverse_singing' =>
+        ReverseSingingGameScreen(game: game, players: players, prefs: prefs),
+      'chosen_one' => ChosenOneGameScreen(
+          game: game, players: players, prefs: prefs, lanSession: lanSession),
+      'on_a_scale' => OnAScaleGameScreen(
+          game: game, players: players, prefs: prefs, lanSession: lanSession),
+      'party_mode' =>
+        PartyModeGameScreen(game: game, players: players, prefs: prefs),
 
       // Game Night Classics
       'tilt_it' => TiltItGameScreen(game: game, players: players, prefs: prefs),
@@ -117,9 +139,16 @@ class GameLauncher {
       'go_big' => GoBigGameScreen(
           game: game, players: players, prefs: prefs, lanSession: lanSession),
       'fake_story' => FakeStoryGameScreen(
-          game: game, players: players, prefs: prefs, lanSession: lanSession!),
+          game: game, players: players, prefs: prefs, lanSession: lanSession),
       'mirror_mirror' =>
         MirrorMirrorGameScreen(game: game, players: players, prefs: prefs),
+      'dont_say_same' => DontSaySameGameScreen(
+          game: game, players: players, prefs: prefs, lanSession: lanSession),
+      'tabuu' => TabuuGameScreen(game: game, players: players, prefs: prefs),
+      'activity' =>
+        ActivityGameScreen(game: game, players: players, prefs: prefs),
+      'twit' => TwitGameScreen(
+          game: game, players: players, prefs: prefs, lanSession: lanSession),
 
       // Prompt & Deck Games (Party + Date Night)
       _ => PromptDeckGameScreen(

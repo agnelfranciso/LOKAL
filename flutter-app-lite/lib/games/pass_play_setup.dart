@@ -1,5 +1,5 @@
 import 'package:flutter/cupertino.dart';
-import 'package:lokal_lite/widgets/lite_glass_compat.dart';
+import '../widgets/lite_glass_compat.dart';
 import '../models/app_prefs.dart';
 import '../models/game_catalog.dart';
 import '../models/player.dart';
@@ -42,7 +42,11 @@ class _PassPlaySetupScreenState extends State<PassPlaySetupScreen> {
 
   void _loadGroup(PlayerListGroup group) {
     setState(() {
-      for (final name in group.players) {
+      final incoming = List<String>.from(group.players);
+      if (widget.prefs.randomizePlayerList) {
+        incoming.shuffle();
+      }
+      for (final name in incoming) {
         if (_players.length >= widget.game.maxPlayers) break;
         if (!_players.any((p) => p.name.toLowerCase() == name.toLowerCase())) {
           _players.add(Player(
@@ -51,6 +55,9 @@ class _PassPlaySetupScreenState extends State<PassPlaySetupScreen> {
             colorIndex: _players.length + 1,
           ));
         }
+      }
+      if (widget.prefs.randomizePlayerList && _players.length > 1) {
+        _players.shuffle();
       }
       _playerListPromptDismissed = true;
     });

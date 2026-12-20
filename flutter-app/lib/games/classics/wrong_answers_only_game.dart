@@ -37,13 +37,14 @@ class _WrongAnswersOnlyGameScreenState
   int _secondsLeft = 6;
   Timer? _timer;
   late String _question;
+  bool _waitingToStart = true;
   bool _finished = false;
 
   @override
   void initState() {
     super.initState();
     _players = widget.players.map((p) => p.copyWith()).toList();
-    _nextQuestion();
+    _prepareNextQuestion();
   }
 
   @override
@@ -52,10 +53,18 @@ class _WrongAnswersOnlyGameScreenState
     super.dispose();
   }
 
-  void _nextQuestion() {
+  void _prepareNextQuestion() {
     _timer?.cancel();
     _question = ClassicsData
         .wrongAnswersOnly[_rng.nextInt(ClassicsData.wrongAnswersOnly.length)];
+    _secondsLeft = 6;
+    _waitingToStart = true;
+    setState(() {});
+  }
+
+  void _startTurn() {
+    _timer?.cancel();
+    _waitingToStart = false;
     _secondsLeft = 6;
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
@@ -78,7 +87,7 @@ class _WrongAnswersOnlyGameScreenState
     } else {
       _round++;
       _idx = (_idx + 1) % _players.length;
-      _nextQuestion();
+      _prepareNextQuestion();
     }
   }
 
@@ -122,105 +131,163 @@ class _WrongAnswersOnlyGameScreenState
                         _round = 1;
                         _idx = 0;
                         _finished = false;
-                        _nextQuestion();
+                        _prepareNextQuestion();
                       },
                       onExit: () => Navigator.of(context).pop(),
                     )
-                  : Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
-                        children: [
-                          PlayerAvatar(player: current, size: 54),
-                          const SizedBox(height: 8),
-                          Text('${current.name} — Answer WRONG!',
-                              style: TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w700,
-                                  color: primary)),
-                          const Spacer(),
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(28),
-                            decoration: BoxDecoration(
-                              color: card,
-                              borderRadius: BorderRadius.circular(26),
-                              border: Border.all(
-                                color: _secondsLeft == 0
-                                    ? LokalTheme.red
-                                    : widget.game.accent
-                                        .withValues(alpha: 0.45),
-                              ),
-                            ),
-                            child: Column(
-                              children: [
-                                Text(
-                                  '${_secondsLeft}s',
-                                  style: TextStyle(
-                                    fontSize: 40,
-                                    fontWeight: FontWeight.w700,
-                                    color: _secondsLeft <= 2
-                                        ? LokalTheme.red
-                                        : widget.game.accent,
-                                  ),
-                                ),
-                                const SizedBox(height: 14),
-                                Text(
-                                  _question,
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: 23,
-                                    fontWeight: FontWeight.w700,
-                                    color: primary,
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  'Say the truth or freeze = Fail!',
-                                  style:
-                                      TextStyle(fontSize: 13, color: secondary),
-                                ),
-                              ],
-                            ),
+                  : LayoutBuilder(
+                      builder: (context, constraints) => SingleChildScrollView(
+                        padding: const EdgeInsets.all(20),
+                        physics: const BouncingScrollPhysics(),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: (constraints.maxHeight - 40)
+                                .clamp(0.0, double.infinity),
                           ),
-                          const Spacer(),
-                          Row(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              Expanded(
-                                child: GlassButton.custom(
-                                  enabled: _secondsLeft > 0,
-                                  onTap: _secondsLeft > 0
-                                      ? () => _advance(0)
-                                      : () {},
-                                  height: 52,
-                                  shape: LokalTheme.btnShape,
-                                  style: GlassButtonStyle.filled,
-                                  tintColor: LokalTheme.red,
-                                  child: const Text('Said Truth / Froze',
+                              Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  PlayerAvatar(player: current, size: 54),
+                                  const SizedBox(height: 8),
+                                  Text('${current.name} — Answer WRONG!',
                                       style: TextStyle(
-                                          fontWeight: FontWeight.w600,
-                                          color: LokalTheme.red)),
-                                ),
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.w700,
+                                          color: primary)),
+                                ],
                               ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: GlassButton.custom(
-                                  enabled: _secondsLeft > 0,
-                                  onTap: _secondsLeft > 0
-                                      ? () => _advance(1)
-                                      : () {},
-                                  height: 52,
+                              const SizedBox(height: 20),
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(28),
+                                decoration: BoxDecoration(
+                                  color: card,
+                                  borderRadius: BorderRadius.circular(26),
+                                  border: Border.all(
+                                    color: !_waitingToStart && _secondsLeft == 0
+                                        ? LokalTheme.red
+                                        : widget.game.accent
+                                            .withValues(alpha: 0.45),
+                                  ),
+                                ),
+                                child: _waitingToStart
+                                    ? Column(
+                                        children: [
+                                          Icon(CupertinoIcons.bolt_fill,
+                                              size: 38,
+                                              color: widget.game.accent),
+                                          const SizedBox(height: 12),
+                                          Text(
+                                            'Pass phone to ${current.name}',
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(
+                                              fontSize: 22,
+                                              fontWeight: FontWeight.w700,
+                                              color: primary,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 8),
+                                          Text(
+                                            'Tap Start when ${current.name} is ready — 6 seconds on the clock!',
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(
+                                                fontSize: 13.5,
+                                                color: secondary),
+                                          ),
+                                        ],
+                                      )
+                                    : Column(
+                                        children: [
+                                          Text(
+                                            '${_secondsLeft}s',
+                                            style: TextStyle(
+                                              fontSize: 40,
+                                              fontWeight: FontWeight.w700,
+                                              color: _secondsLeft <= 2
+                                                  ? LokalTheme.red
+                                                  : widget.game.accent,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 14),
+                                          Text(
+                                            _question,
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(
+                                              fontSize: 23,
+                                              fontWeight: FontWeight.w700,
+                                              color: primary,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 8),
+                                          Text(
+                                            'Say the truth or freeze = Fail!',
+                                            style: TextStyle(
+                                                fontSize: 13, color: secondary),
+                                          ),
+                                        ],
+                                      ),
+                              ),
+                              const SizedBox(height: 20),
+                              if (_waitingToStart)
+                                GlassButton.custom(
+                                  onTap: _startTurn,
+                                  width: double.infinity,
+                                  height: 54,
                                   shape: LokalTheme.btnShape,
                                   style: GlassButtonStyle.prominent,
-                                  tintColor: LokalTheme.green,
-                                  child: const Text('Hilarious! (+1)',
-                                      style: TextStyle(
+                                  tintColor: widget.game.accent,
+                                  child: Text(
+                                      'Start ${current.name}’s Turn',
+                                      style: const TextStyle(
+                                          fontSize: 16,
                                           fontWeight: FontWeight.w600,
                                           color: CupertinoColors.white)),
+                                )
+                              else
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: GlassButton.custom(
+                                        enabled: _secondsLeft > 0,
+                                        onTap: _secondsLeft > 0
+                                            ? () => _advance(0)
+                                            : () {},
+                                        height: 52,
+                                        shape: LokalTheme.btnShape,
+                                        style: GlassButtonStyle.filled,
+                                        tintColor: LokalTheme.red,
+                                        child: const Text('Said Truth / Froze',
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.w600,
+                                                color: LokalTheme.red)),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: GlassButton.custom(
+                                        enabled: _secondsLeft > 0,
+                                        onTap: _secondsLeft > 0
+                                            ? () => _advance(1)
+                                            : () {},
+                                        height: 52,
+                                        shape: LokalTheme.btnShape,
+                                        style: GlassButtonStyle.prominent,
+                                        tintColor: LokalTheme.green,
+                                        child: const Text('Hilarious! (+1)',
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.w600,
+                                                color: CupertinoColors.white)),
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ),
                             ],
                           ),
-                        ],
+                        ),
                       ),
                     ),
             ),

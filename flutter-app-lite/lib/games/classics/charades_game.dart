@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
-import 'package:lokal_lite/widgets/lite_glass_compat.dart';
+import '../../widgets/lite_glass_compat.dart';
 import '../../data/prompts_classics.dart';
 import '../../models/app_prefs.dart';
 import '../../models/game_catalog.dart';
@@ -158,128 +158,169 @@ class _CharadesGameScreenState extends State<CharadesGameScreen> {
                       },
                       onExit: () => Navigator.of(context).pop(),
                     )
-                  : Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
-                        children: [
-                          PlayerAvatar(player: current, size: 58),
-                          const SizedBox(height: 10),
-                          Text('${current.name} is Acting!',
-                              style: TextStyle(
-                                  fontSize: 22,
+                  : (!_acting
+                      ? PassDeviceCurtain(
+                          player: current,
+                          instruction:
+                              'Swipe up & hold to peek at your secret word',
+                          accent: widget.game.accent,
+                          nextButtonLabel: 'Start 60s Round & Act!',
+                          revealedContent: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                'ACT THIS OUT',
+                                style: TextStyle(
+                                  fontSize: 11,
                                   fontWeight: FontWeight.w700,
-                                  color: primary)),
-                          const Spacer(),
-                          GestureDetector(
-                            onTap: () =>
-                                setState(() => _wordVisible = !_wordVisible),
-                            child: Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.symmetric(
-                                  vertical: 42, horizontal: 24),
-                              decoration: BoxDecoration(
-                                color: card,
-                                borderRadius: BorderRadius.circular(26),
-                                border: Border.all(
-                                  color: _acting
-                                      ? widget.game.accent
-                                          .withValues(alpha: 0.5)
-                                      : border,
+                                  letterSpacing: 1.0,
+                                  color: widget.game.accent,
                                 ),
                               ),
+                              const SizedBox(height: 8),
+                              Text(
+                                _word,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 28,
+                                  fontWeight: FontWeight.w800,
+                                  color: primary,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'Release to close shutter before acting!',
+                                textAlign: TextAlign.center,
+                                style:
+                                    TextStyle(fontSize: 12.5, color: secondary),
+                              ),
+                            ],
+                          ),
+                          onDone: _startActing,
+                        )
+                      : LayoutBuilder(
+                          builder: (context, constraints) =>
+                              SingleChildScrollView(
+                            padding: const EdgeInsets.all(20),
+                            physics: const BouncingScrollPhysics(),
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                minHeight: (constraints.maxHeight - 40)
+                                    .clamp(0.0, double.infinity),
+                              ),
                               child: Column(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  if (_acting)
-                                    Text('${_secondsLeft}s',
-                                        style: TextStyle(
-                                            fontSize: 36,
-                                            fontWeight: FontWeight.w700,
-                                            color: _secondsLeft <= 10
-                                                ? LokalTheme.red
-                                                : widget.game.accent))
-                                  else ...[
-                                    Icon(
-                                      _wordVisible
-                                          ? CupertinoIcons.eye_fill
-                                          : CupertinoIcons.eye_slash_fill,
-                                      size: 36,
-                                      color: widget.game.accent,
-                                    ),
-                                    const SizedBox(height: 10),
-                                    Text(
-                                      _wordVisible
-                                          ? _word
-                                          : 'Tap to Peek Secret Word',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        fontSize: 26,
-                                        fontWeight: FontWeight.w700,
-                                        color: primary,
+                                  Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      PlayerAvatar(player: current, size: 58),
+                                      const SizedBox(height: 10),
+                                      Text('${current.name} is Acting!',
+                                          style: TextStyle(
+                                              fontSize: 22,
+                                              fontWeight: FontWeight.w700,
+                                              color: primary)),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 20),
+                                  Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.symmetric(
+                                        vertical: 42, horizontal: 24),
+                                    decoration: BoxDecoration(
+                                      color: card,
+                                      borderRadius: BorderRadius.circular(26),
+                                      border: Border.all(
+                                        color: widget.game.accent
+                                            .withValues(alpha: 0.5),
                                       ),
                                     ),
-                                    const SizedBox(height: 6),
-                                    Text(
-                                      _wordVisible
-                                          ? 'Tap again to hide before acting'
-                                          : 'Don’t let the room see!',
-                                      style: TextStyle(
-                                          fontSize: 13, color: secondary),
+                                    child: Column(
+                                      children: [
+                                        Text('${_secondsLeft}s',
+                                            style: TextStyle(
+                                                fontSize: 42,
+                                                fontWeight: FontWeight.w700,
+                                                color: _secondsLeft <= 10
+                                                    ? LokalTheme.red
+                                                    : widget.game.accent)),
+                                        const SizedBox(height: 8),
+                                        Text(
+                                          _wordVisible
+                                              ? _word
+                                              : 'Tap below if you forgot the word',
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(
+                                            fontSize: _wordVisible ? 24 : 13.5,
+                                            fontWeight: _wordVisible
+                                                ? FontWeight.w700
+                                                : FontWeight.w500,
+                                            color: _wordVisible
+                                                ? primary
+                                                : secondary,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 10),
+                                        CupertinoButton(
+                                          padding: EdgeInsets.zero,
+                                          onPressed: () => setState(() =>
+                                              _wordVisible = !_wordVisible),
+                                          child: Text(
+                                            _wordVisible
+                                                ? 'Hide Word'
+                                                : 'Peek Word',
+                                            style: TextStyle(
+                                              fontSize: 13.5,
+                                              fontWeight: FontWeight.w600,
+                                              color: widget.game.accent,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                  ],
+                                  ),
+                                  const SizedBox(height: 20),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: GlassButton.custom(
+                                          onTap: _skipWord,
+                                          height: 52,
+                                          shape: LokalTheme.btnShape,
+                                          style: GlassButtonStyle.filled,
+                                          tintColor: LokalTheme.orange,
+                                          child: const Text('Skip Word',
+                                              style: TextStyle(
+                                                  fontWeight: FontWeight.w600,
+                                                  color: LokalTheme.orange)),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: GlassButton.custom(
+                                          onTap: _gotIt,
+                                          height: 52,
+                                          shape: LokalTheme.btnShape,
+                                          style: GlassButtonStyle.prominent,
+                                          tintColor: widget.game.accent,
+                                          child: const Text('Got It! (+1)',
+                                              style: TextStyle(
+                                                  fontWeight: FontWeight.w600,
+                                                  color:
+                                                      CupertinoColors.white)),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ],
                               ),
                             ),
                           ),
-                          const Spacer(),
-                          if (!_acting)
-                            GlassButton.custom(
-                              onTap: _startActing,
-                              width: double.infinity,
-                              height: 54,
-                              shape: LokalTheme.btnShape,
-                              style: GlassButtonStyle.prominent,
-                              tintColor: widget.game.accent,
-                              child: const Text('Start 60s Round & Act!',
-                                  style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w600,
-                                      color: CupertinoColors.white)),
-                            )
-                          else
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: GlassButton.custom(
-                                    onTap: _skipWord,
-                                    height: 52,
-                                    shape: LokalTheme.btnShape,
-                                    style: GlassButtonStyle.filled,
-                                    tintColor: LokalTheme.orange,
-                                    child: const Text('Skip Word',
-                                        style: TextStyle(
-                                            fontWeight: FontWeight.w600,
-                                            color: LokalTheme.orange)),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: GlassButton.custom(
-                                    onTap: _gotIt,
-                                    height: 52,
-                                    shape: LokalTheme.btnShape,
-                                    style: GlassButtonStyle.prominent,
-                                    tintColor: LokalTheme.green,
-                                    child: const Text('Got It! (+1)',
-                                        style: TextStyle(
-                                            fontWeight: FontWeight.w600,
-                                            color: CupertinoColors.white)),
-                                  ),
-                                ),
-                              ],
-                            ),
-                        ],
-                      ),
-                    ),
+                        )),
             ),
           ],
         ),

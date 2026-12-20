@@ -1,6 +1,6 @@
 import 'dart:math';
 import 'package:flutter/cupertino.dart';
-import 'package:lokal_lite/widgets/lite_glass_compat.dart';
+import '../../widgets/lite_glass_compat.dart';
 import '../../data/prompts_deduction.dart';
 import '../../models/app_prefs.dart';
 import '../../models/game_catalog.dart';
@@ -35,6 +35,7 @@ class _FakeItGameScreenState extends State<FakeItGameScreen> {
   late String _fakerId;
   String _phase = 'answer'; // answer, vote, result
   int _passIdx = 0;
+  bool _passRevealed = false;
   Map<String, String> _answers = {};
   Map<String, String> _votes = {};
   String _winner = '';
@@ -111,6 +112,7 @@ class _FakeItGameScreenState extends State<FakeItGameScreen> {
     _answers = {};
     _votes = {};
     _passIdx = 0;
+    _passRevealed = false;
     _winner = '';
     _ansCtrl.clear();
     _phase = 'answer';
@@ -231,46 +233,121 @@ class _FakeItGameScreenState extends State<FakeItGameScreen> {
     if (!isLan) {
       final p = _players[_passIdx];
       final q = p.id == _fakerId ? _prompt.fakeQuestion : _prompt.realQuestion;
-      return PassDeviceCurtain(
-        player: p,
-        instruction: 'Tap to see your question & type your answer',
-        accent: widget.game.accent,
-        nextButtonLabel: _passIdx + 1 < _players.length
-            ? 'Save & Pass'
-            : 'Reveal All Answers',
-        revealedContent: Column(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(q,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                    fontSize: 18, fontWeight: FontWeight.w700, color: primary)),
-            const SizedBox(height: 14),
-            CupertinoTextField(
-              controller: _ansCtrl,
-              placeholder: 'Type your short answer…',
-              style: TextStyle(color: primary),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-              decoration: BoxDecoration(
-                color: chip,
-                borderRadius: BorderRadius.circular(12),
-              ),
+      return LayoutBuilder(
+        builder: (context, constraints) => SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          physics: const BouncingScrollPhysics(),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight:
+                  (constraints.maxHeight - 40).clamp(0.0, double.infinity),
             ),
-          ],
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                PlayerAvatar(player: p, size: 60),
+                const SizedBox(height: 10),
+                Text(
+                  'Pass phone to ${p.name}',
+                  style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                      color: primary),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  _passRevealed
+                      ? 'Read your question and type your answer'
+                      : 'Make sure only ${p.name} is looking at the screen',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 13.5, color: secondary),
+                ),
+                const SizedBox(height: 18),
+                if (!_passRevealed)
+                  GlassButton.custom(
+                    onTap: () => setState(() => _passRevealed = true),
+                    width: double.infinity,
+                    height: 54,
+                    shape: LokalTheme.btnShape,
+                    style: GlassButtonStyle.prominent,
+                    tintColor: widget.game.accent,
+                    child: const Text(
+                      'Reveal My Question',
+                      style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: CupertinoColors.white),
+                    ),
+                  )
+                else ...[
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(22),
+                    decoration: BoxDecoration(
+                      color: card,
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(
+                          color: widget.game.accent.withValues(alpha: 0.45)),
+                    ),
+                    child: Column(
+                      children: [
+                        Text(q,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                                fontSize: 19,
+                                fontWeight: FontWeight.w700,
+                                color: primary)),
+                        const SizedBox(height: 16),
+                        CupertinoTextField(
+                          controller: _ansCtrl,
+                          placeholder: 'Type your short answer…',
+                          style: TextStyle(color: primary, fontSize: 16),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 14),
+                          decoration: BoxDecoration(
+                            color: chip,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  GlassButton.custom(
+                    onTap: () {
+                      final ans = _ansCtrl.text.trim().isEmpty
+                          ? '(No answer)'
+                          : _ansCtrl.text.trim();
+                      _answers[p.id] = ans;
+                      _ansCtrl.clear();
+                      _passRevealed = false;
+                      if (_passIdx + 1 < _players.length) {
+                        setState(() => _passIdx++);
+                      } else {
+                        setState(() => _phase = 'vote');
+                      }
+                    },
+                    width: double.infinity,
+                    height: 52,
+                    shape: LokalTheme.btnShape,
+                    style: GlassButtonStyle.prominent,
+                    tintColor: widget.game.accent,
+                    child: Text(
+                      _passIdx + 1 < _players.length
+                          ? 'Save & Pass to Next Player'
+                          : 'Reveal All Answers',
+                      style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: CupertinoColors.white),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
         ),
-        onDone: () {
-          final ans = _ansCtrl.text.trim().isEmpty
-              ? '(No answer)'
-              : _ansCtrl.text.trim();
-          _answers[p.id] = ans;
-          _ansCtrl.clear();
-          if (_passIdx + 1 < _players.length) {
-            setState(() => _passIdx++);
-          } else {
-            setState(() => _phase = 'vote');
-          }
-        },
       );
     }
 

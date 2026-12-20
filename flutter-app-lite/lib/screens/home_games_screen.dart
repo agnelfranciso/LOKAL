@@ -124,7 +124,7 @@ class _HomeGamesScreenState extends State<HomeGamesScreen> {
                   delegate: SliverChildListDelegate([
                     // Search Bar
                     CupertinoSearchTextField(
-                      placeholder: 'Search 32 party games…',
+                      placeholder: 'Search ${GameCatalog.all.length} party games…',
                       backgroundColor: card,
                       borderRadius: BorderRadius.circular(14),
                       padding: const EdgeInsets.symmetric(

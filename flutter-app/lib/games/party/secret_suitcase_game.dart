@@ -1,13 +1,19 @@
 import 'dart:math';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
-import '../../data/prompts_budget.dart';
 import '../../models/app_prefs.dart';
 import '../../models/game_catalog.dart';
 import '../../models/player.dart';
 import '../../services/lan_session.dart';
 import '../../theme/lokal_theme.dart';
 import '../../widgets/lokal_widgets.dart';
+
+class _SuitcaseRule {
+  final String rule;
+  final String example;
+  const _SuitcaseRule(this.rule, this.example);
+}
 
 class SecretSuitcaseGameScreen extends StatefulWidget {
   final GameInfo game;
@@ -30,14 +36,30 @@ class SecretSuitcaseGameScreen extends StatefulWidget {
 
 class _SecretSuitcaseGameScreenState extends State<SecretSuitcaseGameScreen> {
   final _rng = Random();
+  final TextEditingController _itemCtrl = TextEditingController();
   late List<Player> _players;
-  int _activeIdx = 0;
+  int _keeperIdx = 0;
   int _round = 1;
-  final int _maxRounds = 6;
-  late SuitcaseItem _realItem;
-  String? _claimedName;
-  String _phase = 'peek'; // peek, challenge, outcome, end
-  String _outcomeText = '';
+  int get _maxRounds => _players.length.clamp(3, 6);
+  late _SuitcaseRule _rule;
+  String _phase = 'peek'; // peek, play, reveal, end
+  final List<Map<String, dynamic>> _testedItems = [];
+  String _roundSummary = '';
+
+  static const _rules = [
+    _SuitcaseRule('Words with double letters (like Apple, Book, Coffee)', 'Coffee'),
+    _SuitcaseRule('Things that are naturally red', 'Strawberry'),
+    _SuitcaseRule('Words that start with the letter S', 'Sunglasses'),
+    _SuitcaseRule('Things that are round or circular', 'Basketball'),
+    _SuitcaseRule('Things you can wear', 'Jacket'),
+    _SuitcaseRule('Animals', 'Penguin'),
+    _SuitcaseRule('Things found in a kitchen', 'Toaster'),
+    _SuitcaseRule('Things that have wheels', 'Bicycle'),
+    _SuitcaseRule('Things smaller than a smartphone', 'Keychain'),
+    _SuitcaseRule('Things that are cold or frozen', 'Iceberg'),
+    _SuitcaseRule('Words that start with the same letter as your name', 'Starter'),
+    _SuitcaseRule('Things made of wood or paper', 'Notebook'),
+  ];
 
   bool get isLan => widget.lanSession != null && widget.lanSession!.isActive;
   bool get isHost => !isLan || widget.lanSession!.isHost;
@@ -54,15 +76,16 @@ class _SecretSuitcaseGameScreenState extends State<SecretSuitcaseGameScreen> {
       };
       if (isHost) {
         widget.lanSession!.onHostReceivedAction = _onClientAction;
-        _dealSuitcase();
+        _dealRule();
       }
     } else {
-      _dealSuitcase();
+      _dealRule();
     }
   }
 
   @override
   void dispose() {
+    _itemCtrl.dispose();
     if (isLan) {
       widget.lanSession!.removeListener(_onLan);
       if (widget.lanSession!.onGameReplayed == _onReplay) {
@@ -73,8 +96,9 @@ class _SecretSuitcaseGameScreenState extends State<SecretSuitcaseGameScreen> {
   }
 
   void _onLan() {
-    if (mounted && !isHost)
+    if (mounted && !isHost) {
       setState(() => _players = widget.lanSession!.players);
+    }
   }
 
   void _onReplay() {
@@ -83,32 +107,34 @@ class _SecretSuitcaseGameScreenState extends State<SecretSuitcaseGameScreen> {
         p.score = 0;
       }
       _round = 1;
-      _activeIdx = 0;
-      _dealSuitcase();
+      _keeperIdx = 0;
+      _dealRule();
     }
   }
 
   void _onClientAction(
       String pid, String action, Map<String, dynamic> payload) {
-    final activeId = _players[_activeIdx].id;
-    final targetId = _players[(_activeIdx + 1) % _players.length].id;
-    if (action == 'claim' && pid == activeId && _phase == 'peek') {
-      _claimedName = payload['claimed']?.toString() ?? _realItem.name;
-      _phase = 'challenge';
+    final keeperId = _players[_keeperIdx].id;
+    if (pid != keeperId) return;
+    if (action == 'test_item' && _phase == 'play') {
+      final item = payload['item']?.toString().trim() ?? '';
+      final fits = payload['fits'] == true;
+      if (item.isEmpty) return;
+      _testedItems.insert(0, {'item': item, 'fits': fits});
       _syncLan();
-    } else if (action == 'respond' &&
-        pid == targetId &&
-        _phase == 'challenge') {
-      _resolve(payload['open'] == true);
+    } else if (action == 'solved' && _phase == 'play') {
+      final winnerId = payload['winnerId']?.toString() ?? '';
+      _markSolved(winnerId);
     }
   }
 
-  void _dealSuitcase() {
-    _realItem =
-        BudgetData.suitcaseItems[_rng.nextInt(BudgetData.suitcaseItems.length)];
-    _claimedName = null;
-    _outcomeText = '';
-    _phase = 'peek';
+  void _dealRule() {
+    _rule = _rules[_rng.nextInt(_rules.length)];
+    _testedItems.clear();
+    _testedItems.add({'item': _rule.example, 'fits': true});
+    _roundSummary = '';
+    _itemCtrl.clear();
+    _phase = isLan ? 'play' : 'peek';
     if (isLan) {
       _syncLan();
     } else {
@@ -118,21 +144,19 @@ class _SecretSuitcaseGameScreenState extends State<SecretSuitcaseGameScreen> {
 
   void _syncLan() {
     if (!isLan || !isHost) return;
-    final activeId = _players[_activeIdx].id;
+    final keeperId = _players[_keeperIdx].id;
     final priv = <String, Map<String, dynamic>>{
-      activeId: {
-        'itemName': _realItem.name,
-        'itemValue': _realItem.value,
-        'contraband': _realItem.isContraband,
-      },
+      keeperId: {'rule': _rule.rule},
     };
     widget.lanSession!.pushState(
       {
         'phase': _phase,
         'round': _round,
-        'activeIdx': _activeIdx,
-        'claimedName': _claimedName ?? '',
-        'outcomeText': _outcomeText,
+        'keeperIdx': _keeperIdx,
+        'example': _rule.example,
+        'testedItems': _testedItems,
+        'revealedRule': _phase == 'reveal' ? _rule.rule : '',
+        'summary': _roundSummary,
       },
       privateByPlayerId: priv,
       hostPrivateState: priv[widget.prefs.deviceId],
@@ -140,39 +164,81 @@ class _SecretSuitcaseGameScreenState extends State<SecretSuitcaseGameScreen> {
     );
   }
 
-  void _resolve(bool opened) {
-    final packer = _players[_activeIdx];
-    final inspector = _players[(_activeIdx + 1) % _players.length];
-    final wasTruth = _claimedName == _realItem.name && !_realItem.isContraband;
-
-    if (!opened) {
-      packer.score += 1;
-      inspector.score += 1;
-      _outcomeText = '${inspector.name} TRUSTED the suitcase! +1 pt each.';
-    } else if (wasTruth) {
-      packer.score += 2;
-      _outcomeText =
-          '${inspector.name} opened it — it REALLY was ${_realItem.name}! ${packer.name} gets +2 pts.';
-    } else {
-      inspector.score += 2;
-      _outcomeText =
-          'BLUFF CAUGHT! Inside was ${_realItem.name}${_realItem.isContraband ? " (Contraband!)" : ""}! ${inspector.name} gets +2 pts.';
+  void _addTestedItem(bool fits) {
+    final item = _itemCtrl.text.trim();
+    if (item.isEmpty) return;
+    if (widget.prefs.hapticsEnabled) HapticFeedback.lightImpact();
+    _itemCtrl.clear();
+    if (isLan && !isHost) {
+      widget.lanSession!
+          .sendAction('test_item', {'item': item, 'fits': fits});
+      return;
     }
-    _phase = 'outcome';
+    _testedItems.insert(0, {'item': item, 'fits': fits});
     if (isLan) _syncLan();
     setState(() {});
   }
 
-  void _nextTurn() {
+  void _markSolved(String winnerId) {
+    if (widget.prefs.hapticsEnabled) HapticFeedback.mediumImpact();
+    if (winnerId.isEmpty) {
+      _players[_keeperIdx].score += 2;
+      _roundSummary =
+          'Nobody cracked the rule! ${_players[_keeperIdx].name} gets +2 pts.';
+    } else {
+      final wIdx = _players.indexWhere((p) => p.id == winnerId);
+      final name = wIdx >= 0 ? _players[wIdx].name : 'Someone';
+      if (wIdx >= 0) _players[wIdx].score += 2;
+      _roundSummary = '$name cracked the Secret Suitcase rule! (+2 pts)';
+    }
+    _phase = 'reveal';
+    if (isLan) _syncLan();
+    setState(() {});
+  }
+
+  Future<void> _pickSolver() async {
+    final guessers =
+        _players.where((p) => p.id != _players[_keeperIdx].id).toList();
+    final winnerId = await showCupertinoModalPopup<String>(
+      context: context,
+      builder: (ctx) => CupertinoActionSheet(
+        title: const Text('Who cracked the Secret Rule?'),
+        actions: [
+          for (final p in guessers)
+            CupertinoActionSheetAction(
+              onPressed: () => Navigator.pop(ctx, p.id),
+              child: Text(p.name),
+            ),
+          CupertinoActionSheetAction(
+            isDestructiveAction: true,
+            onPressed: () => Navigator.pop(ctx, ''),
+            child: const Text('Nobody Guessed It'),
+          ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          onPressed: () => Navigator.pop(ctx),
+          child: const Text('Cancel'),
+        ),
+      ),
+    );
+    if (winnerId == null) return;
+    if (isLan && !isHost) {
+      widget.lanSession!.sendAction('solved', {'winnerId': winnerId});
+    } else {
+      _markSolved(winnerId);
+    }
+  }
+
+  void _nextRound() {
     if (_round >= _maxRounds) {
       _phase = 'end';
       if (isLan) _syncLan();
       setState(() {});
-      return;
+    } else {
+      _round++;
+      _keeperIdx = (_keeperIdx + 1) % _players.length;
+      _dealRule();
     }
-    _round++;
-    _activeIdx = (_activeIdx + 1) % _players.length;
-    _dealSuitcase();
   }
 
   @override
@@ -181,14 +247,16 @@ class _SecretSuitcaseGameScreenState extends State<SecretSuitcaseGameScreen> {
     final secondary = LokalTheme.secondaryText(context);
     final card = LokalTheme.card(context);
     final border = LokalTheme.border(context);
+    final chip = LokalTheme.chip(context);
 
     final pub = isLan && !isHost ? widget.lanSession!.publicState : null;
-    final phase = pub != null ? (pub['phase']?.toString() ?? 'peek') : _phase;
-    final activeIdx =
-        pub != null ? ((pub['activeIdx'] as num?)?.toInt() ?? 0) : _activeIdx;
-    final packer = _players[activeIdx % _players.length];
-    final inspector = _players[(activeIdx + 1) % _players.length];
-    final round = pub != null ? ((pub['round'] as num?)?.toInt() ?? 1) : _round;
+    final phase = pub != null ? (pub['phase']?.toString() ?? 'play') : _phase;
+    final round =
+        pub != null ? ((pub['round'] as num?)?.toInt() ?? _round) : _round;
+    final keeperIdx = pub != null
+        ? ((pub['keeperIdx'] as num?)?.toInt() ?? _keeperIdx)
+        : _keeperIdx;
+    final keeper = _players[keeperIdx % _players.length];
 
     return CupertinoPageScaffold(
       backgroundColor: LokalTheme.bg(context),
@@ -197,7 +265,7 @@ class _SecretSuitcaseGameScreenState extends State<SecretSuitcaseGameScreen> {
           children: [
             GameTopBar(
               title: 'Secret Suitcase',
-              subtitle: 'Round $round of $_maxRounds',
+              subtitle: 'Round $round of $_maxRounds · Keeper: ${keeper.name}',
               accent: widget.game.accent,
               onClose: () async {
                 if (isLan) await widget.lanSession!.leaveOrClose();
@@ -213,14 +281,9 @@ class _SecretSuitcaseGameScreenState extends State<SecretSuitcaseGameScreen> {
             ),
             Expanded(
               child: switch (phase) {
-                'peek' => _buildPeek(primary, secondary, card, border, packer),
-                'challenge' => _buildChallenge(
-                    primary, secondary, card, border, packer, inspector, pub),
-                'outcome' =>
-                  _buildOutcome(primary, secondary, card, border, pub),
-                _ => GameEndView(
+                'end' => GameEndView(
                     title: 'Suitcase Master!',
-                    subtitle: 'Sharpest bluffer and inspector wins.',
+                    subtitle: 'Sharpest pattern detectives win.',
                     accent: widget.game.accent,
                     players: _players,
                     canReplay: isHost,
@@ -236,6 +299,48 @@ class _SecretSuitcaseGameScreenState extends State<SecretSuitcaseGameScreen> {
                       if (mounted) Navigator.of(context).pop();
                     },
                   ),
+                'peek' => PassDeviceCurtain(
+                    player: keeper,
+                    instruction:
+                        'Swipe up & hold to memorize the Secret Suitcase rule',
+                    accent: widget.game.accent,
+                    nextButtonLabel: 'Start Packing Clues',
+                    revealedContent: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          'SECRET PATTERN',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.8,
+                            color: widget.game.accent,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          _rule.rule,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 19,
+                            fontWeight: FontWeight.w700,
+                            color: primary,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Starter clue: "${_rule.example} fits in my suitcase."',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 13, color: secondary),
+                        ),
+                      ],
+                    ),
+                    onDone: () => setState(() => _phase = 'play'),
+                  ),
+                'reveal' => _buildReveal(primary, secondary, card, border, pub),
+                _ => _buildPlay(
+                    primary, secondary, card, border, chip, keeper, pub),
               },
             ),
           ],
@@ -244,250 +349,256 @@ class _SecretSuitcaseGameScreenState extends State<SecretSuitcaseGameScreen> {
     );
   }
 
-  Widget _buildPeek(
-      Color primary, Color secondary, Color card, Color border, Player packer) {
-    final isMine = !isLan || packer.id == widget.prefs.deviceId;
-    if (!isMine) {
-      return Center(
-        child: Text('${packer.name} is packing & declaring their suitcase…',
-            style: TextStyle(
-                fontSize: 16, fontWeight: FontWeight.w600, color: secondary)),
-      );
-    }
+  Widget _buildPlay(
+    Color primary,
+    Color secondary,
+    Color card,
+    Color border,
+    Color chip,
+    Player keeper,
+    Map<String, dynamic>? pub,
+  ) {
+    final isKeeper = !isLan || keeper.id == widget.prefs.deviceId;
+    final myRule = isLan
+        ? (widget.lanSession!.privateState['rule']?.toString() ?? '')
+        : _rule.rule;
+    final items = pub != null
+        ? ((pub['testedItems'] as List?)
+                ?.whereType<Map>()
+                .map((e) => e.cast<String, dynamic>())
+                .toList() ??
+            [])
+        : _testedItems;
+    final example =
+        pub != null ? (pub['example']?.toString() ?? '') : _rule.example;
 
-    final itemName = isLan
-        ? (widget.lanSession!.privateState['itemName']?.toString() ?? '')
-        : _realItem.name;
-    final isContra = isLan
-        ? (widget.lanSession!.privateState['contraband'] == true)
-        : _realItem.isContraband;
-    final bluffOptions =
-        BudgetData.suitcaseItems.where((x) => !x.isContraband).take(3).toList();
-
-    Widget claimPicker = Column(
-      mainAxisSize: MainAxisSize.min,
-      mainAxisAlignment: MainAxisAlignment.center,
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      physics: const BouncingScrollPhysics(),
       children: [
-        Text(
-          isContra ? '$itemName (CONTRABAND!)' : itemName,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.w700,
-            color: isContra ? LokalTheme.red : widget.game.accent,
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: card,
+            borderRadius: BorderRadius.circular(20),
+            border:
+                Border.all(color: widget.game.accent.withValues(alpha: 0.45)),
+          ),
+          child: Column(
+            children: [
+              Text(
+                '"$example" fits in ${keeper.name}’s suitcase.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: primary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                isLan && isKeeper
+                    ? 'Your Secret Rule: $myRule'
+                    : 'Ask: "Does [item] fit in your suitcase?" Try to crack the rule!',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  color: isLan && isKeeper ? widget.game.accent : secondary,
+                ),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 12),
-        Text('Declare what you packed (Truth or Bluff):',
-            style: TextStyle(fontSize: 13.5, color: secondary)),
-        const SizedBox(height: 12),
-        if (!isContra) ...[
+        if (isKeeper) ...[
+          const SizedBox(height: 14),
+          CupertinoTextField(
+            controller: _itemCtrl,
+            placeholder: 'Log a guessed item (optional)…',
+            style: TextStyle(color: primary),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: chip,
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: GlassButton.custom(
+                  onTap: () => _addTestedItem(true),
+                  height: 46,
+                  shape: LokalTheme.btnShape,
+                  style: GlassButtonStyle.filled,
+                  tintColor: LokalTheme.green,
+                  child: const Text('Fits (Yes)',
+                      style: TextStyle(
+                          fontWeight: FontWeight.w600, color: LokalTheme.green)),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: GlassButton.custom(
+                  onTap: () => _addTestedItem(false),
+                  height: 46,
+                  shape: LokalTheme.btnShape,
+                  style: GlassButtonStyle.filled,
+                  tintColor: LokalTheme.red,
+                  child: const Text('Doesn’t Fit',
+                      style: TextStyle(
+                          fontWeight: FontWeight.w600, color: LokalTheme.red)),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
           GlassButton.custom(
-            onTap: () => _submitClaim(itemName),
+            onTap: _pickSolver,
             width: double.infinity,
-            height: 46,
+            height: 50,
             shape: LokalTheme.btnShape,
             style: GlassButtonStyle.prominent,
-            tintColor: LokalTheme.green,
-            child: Text('Tell Truth: "$itemName"',
-                style: const TextStyle(
-                    fontWeight: FontWeight.w600, color: CupertinoColors.white)),
-          ),
-          const SizedBox(height: 8),
-        ],
-        for (final opt
-            in bluffOptions.where((o) => o.name != itemName).take(2)) ...[
-          GlassButton.custom(
-            onTap: () => _submitClaim(opt.name),
-            width: double.infinity,
-            height: 44,
-            shape: LokalTheme.btnShape,
-            style: GlassButtonStyle.filled,
             tintColor: widget.game.accent,
-            child: Text('Bluff: "${opt.name}"',
-                style: TextStyle(
-                    fontWeight: FontWeight.w600, color: widget.game.accent)),
-          ),
-          const SizedBox(height: 8),
-        ],
-      ],
-    );
-
-    return Padding(
-      padding: const EdgeInsets.all(20),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 620),
-          child: Container(
-            padding: const EdgeInsets.all(22),
-            decoration: BoxDecoration(
-              color: card,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: border),
+            child: const Text(
+              'Someone Cracked the Rule!',
+              style: TextStyle(
+                fontSize: 15.5,
+                fontWeight: FontWeight.w600,
+                color: CupertinoColors.white,
+              ),
             ),
-            child: claimPicker,
+          ),
+        ],
+        const SizedBox(height: 18),
+        Text(
+          'TESTED ITEMS',
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.7,
+            color: secondary,
           ),
         ),
-      ),
-    );
-  }
-
-  void _submitClaim(String claim) {
-    if (isLan && !isHost) {
-      widget.lanSession!.sendAction('claim', {'claimed': claim});
-    } else {
-      _claimedName = claim;
-      _phase = 'challenge';
-      if (isLan) _syncLan();
-      setState(() {});
-    }
-  }
-
-  Widget _buildChallenge(
-    Color primary,
-    Color secondary,
-    Color card,
-    Color border,
-    Player packer,
-    Player inspector,
-    Map<String, dynamic>? pub,
-  ) {
-    final claimed = pub != null
-        ? pub['claimedName']?.toString() ?? ''
-        : (_claimedName ?? '');
-    final canAct = !isLan || inspector.id == widget.prefs.deviceId;
-
-    return Padding(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          PlayerAvatar(player: packer, size: 58),
-          const SizedBox(height: 12),
-          Text('${packer.name} hands the suitcase to ${inspector.name}:',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                  fontSize: 16, fontWeight: FontWeight.w600, color: secondary)),
-          const SizedBox(height: 16),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: card,
-              borderRadius: BorderRadius.circular(24),
-              border:
-                  Border.all(color: widget.game.accent.withValues(alpha: 0.45)),
-            ),
-            child: Text(
-              '"Inside is a $claimed."',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                  fontSize: 24, fontWeight: FontWeight.w700, color: primary),
-            ),
-          ),
-          const SizedBox(height: 24),
-          if (canAct)
-            Row(
-              children: [
-                Expanded(
-                  child: GlassButton.custom(
-                    onTap: () {
-                      if (isLan && !isHost) {
-                        widget.lanSession!
-                            .sendAction('respond', {'open': false});
-                      } else {
-                        _resolve(false);
-                      }
-                    },
-                    height: 52,
-                    shape: LokalTheme.btnShape,
-                    style: GlassButtonStyle.filled,
-                    tintColor: LokalTheme.green,
-                    child: const Text('Trust (+1)',
-                        style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            color: LokalTheme.green)),
-                  ),
+        const SizedBox(height: 8),
+        GlassGroupedSection(
+          surfaceStyle: GlassSurfaceStyle.solid,
+          margin: EdgeInsets.zero,
+          children: [
+            for (final entry in items)
+              GlassListTile(
+                leading: Icon(
+                  entry['fits'] == true
+                      ? CupertinoIcons.checkmark_circle_fill
+                      : CupertinoIcons.xmark_circle_fill,
+                  size: 18,
+                  color: entry['fits'] == true
+                      ? LokalTheme.green
+                      : LokalTheme.red,
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: GlassButton.custom(
-                    onTap: () {
-                      if (isLan && !isHost) {
-                        widget.lanSession!
-                            .sendAction('respond', {'open': true});
-                      } else {
-                        _resolve(true);
-                      }
-                    },
-                    height: 52,
-                    shape: LokalTheme.btnShape,
-                    style: GlassButtonStyle.prominent,
-                    tintColor: LokalTheme.red,
-                    child: const Text('Open It!',
-                        style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            color: CupertinoColors.white)),
-                  ),
+                title: Text(
+                  entry['item']?.toString() ?? '',
+                  style: TextStyle(color: primary, fontWeight: FontWeight.w600),
                 ),
-              ],
-            )
-          else
-            Text('Waiting for ${inspector.name} to Trust or Open…',
-                style: TextStyle(fontSize: 14, color: secondary)),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildOutcome(
-    Color primary,
-    Color secondary,
-    Color card,
-    Color border,
-    Map<String, dynamic>? pub,
-  ) {
-    final text =
-        pub != null ? pub['outcomeText']?.toString() ?? '' : _outcomeText;
-    return Padding(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: card,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: border),
-            ),
-            child: Text(
-              text,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                  fontSize: 20,
-                  height: 1.4,
-                  fontWeight: FontWeight.w700,
-                  color: primary),
-            ),
-          ),
-          const SizedBox(height: 24),
-          if (isHost)
-            GlassButton.custom(
-              onTap: _nextTurn,
-              width: double.infinity,
-              height: 52,
-              shape: LokalTheme.btnShape,
-              style: GlassButtonStyle.prominent,
-              tintColor: widget.game.accent,
-              child: const Text('Next Suitcase',
+                trailing: Text(
+                  entry['fits'] == true ? 'Fits' : 'No',
                   style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: entry['fits'] == true
+                        ? LokalTheme.green
+                        : LokalTheme.red,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildReveal(
+    Color primary,
+    Color secondary,
+    Color card,
+    Color border,
+    Map<String, dynamic>? pub,
+  ) {
+    final rule =
+        pub != null ? (pub['revealedRule']?.toString() ?? '') : _rule.rule;
+    final summary =
+        pub != null ? (pub['summary']?.toString() ?? '') : _roundSummary;
+
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        physics: const BouncingScrollPhysics(),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: (constraints.maxHeight - 40).clamp(0.0, double.infinity),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: card,
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(color: border),
+                ),
+                child: Column(
+                  children: [
+                    Text(
+                      'THE SECRET RULE WAS',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.8,
+                        color: widget.game.accent,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      rule,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        color: primary,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      summary,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 14.5, color: secondary),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+              if (isHost)
+                GlassButton.custom(
+                  onTap: _nextRound,
+                  width: double.infinity,
+                  height: 52,
+                  shape: LokalTheme.btnShape,
+                  style: GlassButtonStyle.prominent,
+                  tintColor: widget.game.accent,
+                  child: Text(
+                    _round >= _maxRounds ? 'Final Scores' : 'Next Round',
+                    style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
-                      color: CupertinoColors.white)),
-            ),
-        ],
+                      color: CupertinoColors.white,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }

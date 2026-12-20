@@ -1,6 +1,6 @@
 import 'dart:math';
 import 'package:flutter/cupertino.dart';
-import 'package:lokal_lite/widgets/lite_glass_compat.dart';
+import '../../widgets/lite_glass_compat.dart';
 import '../../data/prompts_deduction.dart';
 import '../../models/app_prefs.dart';
 import '../../models/game_catalog.dart';
@@ -30,7 +30,7 @@ class FactImpostorGameScreen extends StatefulWidget {
 class _FactImpostorGameScreenState extends State<FactImpostorGameScreen> {
   final _rng = Random();
   late List<Player> _players;
-  late FactPair _fact;
+  Map<String, FactPair> _playerFacts = {};
   late String _impostorId;
   String _phase = 'reveal'; // reveal, discuss, result
   int _revealIdx = 0;
@@ -90,8 +90,12 @@ class _FactImpostorGameScreenState extends State<FactImpostorGameScreen> {
   }
 
   void _newRound() {
-    _fact = DeductionData.factPairs[_rng.nextInt(DeductionData.factPairs.length)];
+    final pool = List<FactPair>.from(DeductionData.factPairs)..shuffle(_rng);
     _impostorId = _players[_rng.nextInt(_players.length)].id;
+    _playerFacts = {};
+    for (var i = 0; i < _players.length; i++) {
+      _playerFacts[_players[i].id] = pool[i % pool.length];
+    }
     _revealIdx = 0;
     _votes = {};
     _winner = '';
@@ -107,18 +111,25 @@ class _FactImpostorGameScreenState extends State<FactImpostorGameScreen> {
     if (!isLan || !isHost) return;
     final priv = <String, Map<String, dynamic>>{};
     for (final p in _players) {
+      final pair = _playerFacts[p.id] ?? DeductionData.factPairs.first;
+      final isImp = p.id == _impostorId;
       priv[p.id] = {
-        'fact': p.id == _impostorId ? _fact.fakeFact : _fact.realFact,
+        'isImpostor': isImp,
+        'topic': pair.category,
+        'fact': isImp
+            ? 'Make up a convincing FAKE fact about "${pair.category}"!'
+            : pair.realFact,
       };
     }
+    final impTopic = _playerFacts[_impostorId]?.category ?? 'General';
     widget.lanSession!.pushState(
       {
         'phase': _phase,
-        'category': _fact.category,
+        'category': 'Unique Topics',
         'votes': _votes,
         'winner': _winner,
         'impostorId': _phase == 'result' ? _impostorId : '',
-        'realFact': _phase == 'result' ? _fact.realFact : '',
+        'impostorTopic': _phase == 'result' ? impTopic : '',
       },
       privateByPlayerId: priv,
       hostPrivateState: priv[widget.prefs.deviceId],
@@ -169,7 +180,7 @@ class _FactImpostorGameScreenState extends State<FactImpostorGameScreen> {
           children: [
             GameTopBar(
               title: 'Fact Impostor',
-              subtitle: pub != null ? (pub['category']?.toString() ?? '') : _fact.category,
+              subtitle: 'Everyone gets a topic — one makes up a fake fact',
               accent: widget.game.accent,
               onClose: () async {
                 if (isLan) await widget.lanSession!.leaveOrClose();
@@ -197,17 +208,41 @@ class _FactImpostorGameScreenState extends State<FactImpostorGameScreen> {
 
   Widget _buildReveal(Color primary) {
     final p = _players[_revealIdx];
-    final text = p.id == _impostorId ? _fact.fakeFact : _fact.realFact;
+    final pair = _playerFacts[p.id] ?? DeductionData.factPairs.first;
+    final isImp = p.id == _impostorId;
     return PassDeviceCurtain(
       player: p,
-      instruction: 'Memorize your fact (one player has a subtly altered fact!)',
+      instruction: 'Swipe up & hold to see your topic and fact',
       accent: widget.game.accent,
       nextButtonLabel:
           _revealIdx + 1 < _players.length ? 'Hide & Pass' : 'Discuss & Vote',
-      revealedContent: Text(
-        text,
-        textAlign: TextAlign.center,
-        style: TextStyle(fontSize: 18, height: 1.4, fontWeight: FontWeight.w600, color: primary),
+      revealedContent: Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            'TOPIC: ${pair.category.toUpperCase()}',
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.8,
+              color: isImp ? LokalTheme.red : widget.game.accent,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            isImp
+                ? 'YOU ARE THE IMPOSTOR!\nMake up a convincing FAKE fact about ${pair.category}!'
+                : pair.realFact,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 17,
+              height: 1.35,
+              fontWeight: FontWeight.w700,
+              color: isImp ? LokalTheme.red : primary,
+            ),
+          ),
+        ],
       ),
       onDone: () {
         if (_revealIdx + 1 < _players.length) {
@@ -221,6 +256,8 @@ class _FactImpostorGameScreenState extends State<FactImpostorGameScreen> {
 
   Widget _buildDiscuss(Color primary, Color secondary, Color card) {
     final myFact = isLan ? (widget.lanSession!.privateState['fact']?.toString() ?? '') : '';
+    final myTopic = isLan ? (widget.lanSession!.privateState['topic']?.toString() ?? '') : '';
+    final isImp = isLan && widget.lanSession!.privateState['isImpostor'] == true;
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
@@ -230,22 +267,39 @@ class _FactImpostorGameScreenState extends State<FactImpostorGameScreen> {
             decoration: BoxDecoration(
               color: card,
               borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: widget.game.accent.withValues(alpha: 0.4)),
+              border: Border.all(
+                color: (isImp ? LokalTheme.red : widget.game.accent)
+                    .withValues(alpha: 0.45),
+              ),
             ),
             child: Column(
               children: [
-                Text('YOUR FACT',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: widget.game.accent)),
+                Text(
+                  'TOPIC: ${myTopic.toUpperCase()}',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.8,
+                    color: isImp ? LokalTheme.red : widget.game.accent,
+                  ),
+                ),
                 const SizedBox(height: 8),
-                Text(myFact,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 17, height: 1.4, fontWeight: FontWeight.w600, color: primary)),
+                Text(
+                  myFact,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 17,
+                    height: 1.4,
+                    fontWeight: FontWeight.w600,
+                    color: isImp ? LokalTheme.red : primary,
+                  ),
+                ),
               ],
             ),
           ),
           const SizedBox(height: 18),
         ],
-        Text('Discuss without reading verbatim! Tap who has the fake fact:',
+        Text('Everyone shares their fact! Tap who made up a fake fact:',
             style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: secondary)),
         const SizedBox(height: 12),
         GlassGroupedSection(
@@ -279,12 +333,14 @@ class _FactImpostorGameScreenState extends State<FactImpostorGameScreen> {
   Widget _buildResult(Map<String, dynamic>? pub) {
     final impId = pub != null ? pub['impostorId']?.toString() ?? '' : _impostorId;
     final imp = _players.firstWhere((p) => p.id == impId, orElse: () => _players.first);
-    final realF = pub != null ? pub['realFact']?.toString() ?? '' : _fact.realFact;
+    final impTopic = pub != null
+        ? pub['impostorTopic']?.toString() ?? ''
+        : (_playerFacts[impId]?.category ?? '');
     final win = pub != null ? pub['winner']?.toString() ?? 'Round Over' : _winner;
 
     return GameEndView(
       title: win,
-      subtitle: '${imp.name} had the fake fact!\nReal Fact: $realF',
+      subtitle: '${imp.name} was the Fact Impostor (Topic: $impTopic)!',
       accent: widget.game.accent,
       players: _players,
       canReplay: isHost,

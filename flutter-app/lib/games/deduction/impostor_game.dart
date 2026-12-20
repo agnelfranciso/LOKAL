@@ -19,6 +19,7 @@ class ImpostorGameScreen extends StatefulWidget {
   final List<Player> players;
   final UserPrefs prefs;
   final LanSession? lanSession;
+  final bool forceTimerMode;
 
   const ImpostorGameScreen({
     super.key,
@@ -26,6 +27,7 @@ class ImpostorGameScreen extends StatefulWidget {
     required this.players,
     required this.prefs,
     this.lanSession,
+    this.forceTimerMode = false,
   });
 
   @override
@@ -60,6 +62,8 @@ class _ImpostorGameScreenState extends State<ImpostorGameScreen> {
   @override
   void initState() {
     super.initState();
+    _useTimer = widget.forceTimerMode;
+    _timerSeconds = widget.forceTimerMode ? 60 : 90;
     _players = widget.players.map((p) => p.copyWith()).toList();
     if (isLan) {
       final configuredMode =

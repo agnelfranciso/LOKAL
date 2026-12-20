@@ -708,6 +708,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               onChanged: (v) =>
                                   update(p.copyWith(usePlayerList: v)),
                             ),
+                            _switchTile(
+                              icon: CupertinoIcons.shuffle,
+                              iconColor: LokalTheme.purple,
+                              title: 'Randomize List Order',
+                              subtitle:
+                                  'Shuffle player order when loading a list for fun turn orders',
+                              value: p.randomizePlayerList,
+                              primary: LokalTheme.primaryText(ctx),
+                              secondary: LokalTheme.secondaryText(ctx),
+                              onChanged: (v) =>
+                                  update(p.copyWith(randomizePlayerList: v)),
+                            ),
                             Opacity(
                               opacity: p.usePlayerList ? 1.0 : 0.42,
                               child: GlassListTile(

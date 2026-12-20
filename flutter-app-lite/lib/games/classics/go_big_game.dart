@@ -1,7 +1,7 @@
 import 'dart:math';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
-import 'package:lokal_lite/widgets/lite_glass_compat.dart';
+import '../../widgets/lite_glass_compat.dart';
 import '../../data/prompts_classics.dart';
 import '../../models/app_prefs.dart';
 import '../../models/game_catalog.dart';
@@ -32,14 +32,26 @@ class _GoBigGameScreenState extends State<GoBigGameScreen> {
   final _rng = Random();
   final TextEditingController _ctrl = TextEditingController();
   late List<Player> _players;
-  int _turnIdx = 0;
   int _round = 1;
-  final int _maxRounds = 6;
-  String _category = '';
-  final List<String> _usedAnswers = [];
-  int _streak = 0;
-  String? _alertMsg;
-  bool _finished = false;
+  final int _maxRounds = 5;
+  int _passIdx = 0;
+  String _prompt = '';
+  String _phase = 'answer'; // answer, judge, finished
+  Map<String, String> _answers = {};
+  Map<String, String> _votes = {};
+
+  static const _fallbackPrompts = [
+    'Biggest animal you think you could carry for 10 steps?',
+    'Most expensive single item within 20 feet of you right now?',
+    'Largest object that could realistically fit inside a backpack?',
+    'Highest number of pushups you could do without stopping?',
+    'Heaviest thing you have ever lifted by yourself?',
+    'Longest distance you have ever walked in a single day?',
+    'Biggest crowd or venue you have ever been in?',
+    'Tallest landmark or building you have ever seen in person?',
+    'Largest meal or food challenge you could finish in 15 minutes?',
+    'Fastest speed you have ever traveled in anything?',
+  ];
 
   bool get isLan => widget.lanSession != null && widget.lanSession!.isActive;
   bool get isHost => !isLan || widget.lanSession!.isHost;
@@ -56,10 +68,10 @@ class _GoBigGameScreenState extends State<GoBigGameScreen> {
       };
       if (isHost) {
         widget.lanSession!.onHostReceivedAction = _onClientAction;
-        _newCategory();
+        _newPrompt();
       }
     } else {
-      _newCategory();
+      _newPrompt();
     }
   }
 
@@ -76,7 +88,9 @@ class _GoBigGameScreenState extends State<GoBigGameScreen> {
   }
 
   void _onLan() {
-    if (mounted && !isHost) setState(() => _players = widget.lanSession!.players);
+    if (mounted && !isHost) {
+      setState(() => _players = widget.lanSession!.players);
+    }
   }
 
   void _onReplay() {
@@ -85,79 +99,103 @@ class _GoBigGameScreenState extends State<GoBigGameScreen> {
         p.score = 0;
       }
       _round = 1;
-      _turnIdx = 0;
-      _finished = false;
-      _newCategory();
+      _newPrompt();
     }
   }
 
-  void _onClientAction(String pid, String action, Map<String, dynamic> payload) {
-    if (pid != _players[_turnIdx].id) return;
-    if (action == 'submit') {
-      _submitAnswer(payload['text']?.toString() ?? '');
-    } else if (action == 'bank') {
-      _bankPoints();
+  void _onClientAction(
+      String pid, String action, Map<String, dynamic> payload) {
+    if (action == 'submit' && _phase == 'answer') {
+      final ans = payload['text']?.toString().trim() ?? '';
+      if (ans.isEmpty) return;
+      _answers[pid] = ans;
+      if (_answers.length >= _players.length) {
+        _phase = 'judge';
+      }
+      _syncLan();
+    } else if (action == 'vote' && _phase == 'judge') {
+      final target = payload['targetId']?.toString() ?? '';
+      if (target.isEmpty) return;
+      _votes[pid] = target;
+      if (_votes.length >= _players.length) {
+        _tallyRound();
+      } else {
+        _syncLan();
+      }
     }
   }
 
-  void _newCategory() {
-    _category =
-        ClassicsData.goBigCategories[_rng.nextInt(ClassicsData.goBigCategories.length)];
-    _usedAnswers.clear();
-    _streak = 0;
-    _alertMsg = null;
-    if (isLan) _syncLan();
-    setState(() {});
-  }
-
-  void _submitAnswer(String raw) {
-    final clean = raw.trim();
-    if (clean.isEmpty) return;
-    final lower = clean.toLowerCase();
-    // Smart duplicate detector!
-    if (_usedAnswers.any((a) => a.toLowerCase() == lower)) {
-      if (widget.prefs.hapticsEnabled) HapticFeedback.heavyImpact();
-      _alertMsg = 'Duplicate! "$clean" was already said — streak lost!';
-      _streak = 0;
-      _turnIdx = (_turnIdx + 1) % _players.length;
-    } else {
-      if (widget.prefs.hapticsEnabled) HapticFeedback.lightImpact();
-      _usedAnswers.add(clean);
-      _streak++;
-      _alertMsg = null;
-    }
+  void _newPrompt() {
+    final pool = [
+      ..._fallbackPrompts,
+      ...ClassicsData.goBigCategories
+          .map((c) => 'Give the BIGGEST answer for: $c'),
+    ];
+    _prompt = pool[_rng.nextInt(pool.length)];
+    _answers = {};
+    _votes = {};
+    _passIdx = 0;
+    _phase = 'answer';
     _ctrl.clear();
     if (isLan) _syncLan();
     setState(() {});
   }
 
-  void _bankPoints() {
-    _players[_turnIdx].score += _streak;
-    _streak = 0;
-    _alertMsg = null;
+  void _submitLocalAnswer() {
+    final text = _ctrl.text.trim();
+    if (text.isEmpty) return;
+    if (widget.prefs.hapticsEnabled) HapticFeedback.lightImpact();
+    _answers[_players[_passIdx].id] = text;
+    _ctrl.clear();
+    if (_passIdx + 1 < _players.length) {
+      setState(() => _passIdx++);
+    } else {
+      setState(() => _phase = 'judge');
+    }
+  }
+
+  void _awardWinner(String winnerId) {
+    if (widget.prefs.hapticsEnabled) HapticFeedback.mediumImpact();
+    final idx = _players.indexWhere((p) => p.id == winnerId);
+    if (idx >= 0) _players[idx].score += 1;
     if (_round >= _maxRounds) {
-      _finished = true;
+      _phase = 'finished';
+      if (isLan) _syncLan();
+      setState(() {});
     } else {
       _round++;
-      _turnIdx = (_turnIdx + 1) % _players.length;
-      _newCategory();
-      return;
+      _newPrompt();
     }
-    if (isLan) _syncLan();
-    setState(() {});
+  }
+
+  void _tallyRound() {
+    final counts = <String, int>{};
+    for (final v in _votes.values) {
+      counts[v] = (counts[v] ?? 0) + 1;
+    }
+    var best = -1;
+    String? topId;
+    for (final e in counts.entries) {
+      if (e.value > best) {
+        best = e.value;
+        topId = e.key;
+      }
+    }
+    if (topId != null) {
+      _awardWinner(topId);
+    }
   }
 
   void _syncLan() {
     if (!isLan || !isHost) return;
     widget.lanSession!.pushState(
       {
-        'category': _category,
+        'prompt': _prompt,
         'round': _round,
-        'turnIdx': _turnIdx,
-        'streak': _streak,
-        'usedAnswers': _usedAnswers,
-        'alertMsg': _alertMsg,
-        'finished': _finished,
+        'phase': _phase,
+        'answers': _phase == 'judge' ? _answers : <String, String>{},
+        'submittedCount': _answers.length,
+        'votes': _votes,
       },
       updatedPlayers: _players,
     );
@@ -168,19 +206,23 @@ class _GoBigGameScreenState extends State<GoBigGameScreen> {
     final primary = LokalTheme.primaryText(context);
     final secondary = LokalTheme.secondaryText(context);
     final card = LokalTheme.card(context);
+    final border = LokalTheme.border(context);
     final chip = LokalTheme.chip(context);
 
     final pub = isLan && !isHost ? widget.lanSession!.publicState : null;
-    final finished = pub != null ? (pub['finished'] == true) : _finished;
-    final category = pub != null ? (pub['category']?.toString() ?? '') : _category;
-    final turnIdx = pub != null ? ((pub['turnIdx'] as num?)?.toInt() ?? 0) : _turnIdx;
-    final streak = pub != null ? ((pub['streak'] as num?)?.toInt() ?? 0) : _streak;
-    final alert = pub != null ? pub['alertMsg']?.toString() : _alertMsg;
-    final used = pub != null
-        ? ((pub['usedAnswers'] as List?)?.map((e) => e.toString()).toList() ?? [])
-        : _usedAnswers;
-    final active = _players[turnIdx % _players.length];
-    final isMyTurn = !isLan || active.id == widget.prefs.deviceId;
+    final phase = pub != null ? (pub['phase']?.toString() ?? 'answer') : _phase;
+    final round =
+        pub != null ? ((pub['round'] as num?)?.toInt() ?? _round) : _round;
+    final prompt = pub != null ? (pub['prompt']?.toString() ?? '') : _prompt;
+    final answers = pub != null
+        ? ((pub['answers'] as Map?)?.cast<String, dynamic>() ?? {})
+        : _answers;
+    final subCount = pub != null
+        ? ((pub['submittedCount'] as num?)?.toInt() ?? 0)
+        : _answers.length;
+    final votes = pub != null
+        ? ((pub['votes'] as Map?)?.cast<String, dynamic>() ?? {})
+        : _votes;
 
     return CupertinoPageScaffold(
       backgroundColor: LokalTheme.bg(context),
@@ -189,7 +231,7 @@ class _GoBigGameScreenState extends State<GoBigGameScreen> {
           children: [
             GameTopBar(
               title: 'Go Big',
-              subtitle: 'Duplicate-Checked Streak Game',
+              subtitle: 'Round $round of $_maxRounds · Biggest Answer Wins',
               accent: widget.game.accent,
               onClose: () async {
                 if (isLan) await widget.lanSession!.leaveOrClose();
@@ -197,167 +239,262 @@ class _GoBigGameScreenState extends State<GoBigGameScreen> {
               },
               actions: [
                 GlassIconButton(
-                  icon: Icon(CupertinoIcons.question_circle, size: 18, color: primary),
+                  icon: Icon(CupertinoIcons.question_circle,
+                      size: 18, color: primary),
                   onPressed: () => showGameRulesSheet(context, widget.game),
                 ),
               ],
             ),
             Expanded(
-              child: finished
-                  ? GameEndView(
-                      title: 'Go Big Champion!',
-                      subtitle: 'Boldest streaks banked without duplicates.',
-                      accent: widget.game.accent,
-                      players: _players,
-                      canReplay: isHost,
-                      onReplay: () {
-                        if (isLan) {
-                          widget.lanSession!.triggerReplay();
-                        } else {
-                          _onReplay();
-                        }
-                      },
-                      onExit: () async {
-                        if (isLan) await widget.lanSession!.leaveOrClose();
-                        if (mounted) Navigator.of(context).pop();
-                      },
-                    )
-                  : ListView(
-                      padding: const EdgeInsets.all(20),
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(20),
-                          decoration: BoxDecoration(
-                            color: card,
-                            borderRadius: BorderRadius.circular(22),
-                            border: Border.all(color: widget.game.accent.withValues(alpha: 0.45)),
-                          ),
-                          child: Column(
-                            children: [
-                              Text('${active.name}’s Streak: +$streak pts',
-                                  style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w700,
-                                      color: widget.game.accent)),
-                              const SizedBox(height: 8),
-                              Text(category,
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                      fontSize: 22, fontWeight: FontWeight.w700, color: primary)),
-                              if (alert != null) ...[
-                                const SizedBox(height: 10),
-                                Text(alert,
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                        fontSize: 13.5,
-                                        fontWeight: FontWeight.w600,
-                                        color: LokalTheme.red)),
-                              ],
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        if (isMyTurn) ...[
-                          Row(
-                            children: [
-                              Expanded(
-                                child: CupertinoTextField(
-                                  controller: _ctrl,
-                                  placeholder: 'Type unique item…',
-                                  style: TextStyle(color: primary),
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 14, vertical: 12),
-                                  decoration: BoxDecoration(
-                                      color: chip, borderRadius: BorderRadius.circular(14)),
-                                  onSubmitted: (v) {
-                                    if (isLan && !isHost) {
-                                      widget.lanSession!.sendAction('submit', {'text': v});
-                                      _ctrl.clear();
-                                    } else {
-                                      _submitAnswer(v);
-                                    }
-                                  },
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              GlassButton.custom(
-                                onTap: () {
-                                  final v = _ctrl.text;
-                                  if (isLan && !isHost) {
-                                    widget.lanSession!.sendAction('submit', {'text': v});
-                                    _ctrl.clear();
-                                  } else {
-                                    _submitAnswer(v);
-                                  }
-                                },
-                                width: 76,
-                                height: 44,
-                                shape: LokalTheme.btnShape,
-                                style: GlassButtonStyle.prominent,
-                                tintColor: widget.game.accent,
-                                child: const Text('Add',
-                                    style: TextStyle(
-                                        fontWeight: FontWeight.w600,
-                                        color: CupertinoColors.white)),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          if (streak > 0)
-                            GlassButton.custom(
-                              onTap: () {
-                                if (isLan && !isHost) {
-                                  widget.lanSession!.sendAction('bank', {});
-                                } else {
-                                  _bankPoints();
-                                }
-                              },
-                              width: double.infinity,
-                              height: 48,
-                              shape: LokalTheme.btnShape,
-                              style: GlassButtonStyle.filled,
-                              tintColor: LokalTheme.green,
-                              child: Text('Bank +$streak pts & End Turn',
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.w600, color: LokalTheme.green)),
-                            ),
-                        ] else
-                          Text('Waiting for ${active.name}…',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(fontSize: 14, color: secondary)),
-                        if (used.isNotEmpty) ...[
-                          const SizedBox(height: 20),
-                          Text('USED ANSWERS (${used.length})',
-                              style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 0.7,
-                                  color: secondary)),
-                          const SizedBox(height: 8),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              for (final a in used.reversed)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 10, vertical: 6),
-                                  decoration: BoxDecoration(
-                                    color: chip,
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: Text(a,
-                                      style: TextStyle(fontSize: 13, color: primary)),
-                                ),
-                            ],
-                          ),
-                        ],
-                      ],
-                    ),
+              child: switch (phase) {
+                'finished' => GameEndView(
+                    title: 'Go Big Champion!',
+                    subtitle: 'Biggest, boldest answers took the crown.',
+                    accent: widget.game.accent,
+                    players: _players,
+                    canReplay: isHost,
+                    onReplay: () {
+                      if (isLan) {
+                        widget.lanSession!.triggerReplay();
+                      } else {
+                        _onReplay();
+                      }
+                    },
+                    onExit: () async {
+                      if (isLan) await widget.lanSession!.leaveOrClose();
+                      if (mounted) Navigator.of(context).pop();
+                    },
+                  ),
+                'judge' => _buildJudge(
+                    primary, secondary, card, border, prompt, answers, votes),
+                _ => _buildAnswer(
+                    primary, secondary, card, border, chip, prompt, subCount),
+              },
             ),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildAnswer(
+    Color primary,
+    Color secondary,
+    Color card,
+    Color border,
+    Color chip,
+    String prompt,
+    int subCount,
+  ) {
+    final active = _players[_passIdx];
+    final lanSubmitted = isLan && _answers.containsKey(widget.prefs.deviceId);
+
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      physics: const BouncingScrollPhysics(),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            color: card,
+            borderRadius: BorderRadius.circular(22),
+            border:
+                Border.all(color: widget.game.accent.withValues(alpha: 0.45)),
+          ),
+          child: Column(
+            children: [
+              Text(
+                'GO BIG PROMPT',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.8,
+                  color: widget.game.accent,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                prompt,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 21,
+                  fontWeight: FontWeight.w700,
+                  color: primary,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        if (!isLan) ...[
+          Row(
+            children: [
+              PlayerAvatar(player: active, size: 36),
+              const SizedBox(width: 10),
+              Text(
+                '${active.name}’s Answer (${_passIdx + 1}/${_players.length})',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: primary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          CupertinoTextField(
+            controller: _ctrl,
+            placeholder: 'Type your biggest answer…',
+            style: TextStyle(color: primary, fontSize: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            decoration: BoxDecoration(
+              color: chip,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            onSubmitted: (_) => _submitLocalAnswer(),
+          ),
+          const SizedBox(height: 12),
+          GlassButton.custom(
+            onTap: _submitLocalAnswer,
+            width: double.infinity,
+            height: 52,
+            shape: LokalTheme.btnShape,
+            style: GlassButtonStyle.prominent,
+            tintColor: widget.game.accent,
+            child: Text(
+              _passIdx + 1 < _players.length
+                  ? 'Lock In & Pass'
+                  : 'Reveal & Pick Biggest!',
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: CupertinoColors.white,
+              ),
+            ),
+          ),
+        ] else if (!lanSubmitted) ...[
+          CupertinoTextField(
+            controller: _ctrl,
+            placeholder: 'Type your biggest answer…',
+            style: TextStyle(color: primary, fontSize: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            decoration: BoxDecoration(
+              color: chip,
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
+          const SizedBox(height: 12),
+          GlassButton.custom(
+            onTap: () {
+              final text = _ctrl.text.trim();
+              if (text.isEmpty) return;
+              _ctrl.clear();
+              if (isHost) {
+                _onClientAction(
+                    widget.prefs.deviceId, 'submit', {'text': text});
+              } else {
+                widget.lanSession!.sendAction('submit', {'text': text});
+              }
+              setState(() {});
+            },
+            width: double.infinity,
+            height: 52,
+            shape: LokalTheme.btnShape,
+            style: GlassButtonStyle.prominent,
+            tintColor: widget.game.accent,
+            child: const Text(
+              'Lock In Answer',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: CupertinoColors.white,
+              ),
+            ),
+          ),
+        ] else
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Text(
+                'Answer locked in! Waiting for others ($subCount/${_players.length})',
+                style: TextStyle(fontSize: 14.5, color: secondary),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildJudge(
+    Color primary,
+    Color secondary,
+    Color card,
+    Color border,
+    String prompt,
+    Map<String, dynamic> answers,
+    Map<String, dynamic> votes,
+  ) {
+    final alreadyVoted = isLan && votes.containsKey(widget.prefs.deviceId);
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      physics: const BouncingScrollPhysics(),
+      children: [
+        Text(
+          prompt,
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: primary,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          alreadyVoted
+              ? 'Vote cast! Waiting for others (${votes.length}/${_players.length})'
+              : 'Tap whose answer is the BIGGEST!',
+          style: TextStyle(fontSize: 13.5, color: secondary),
+        ),
+        const SizedBox(height: 14),
+        GlassGroupedSection(
+          surfaceStyle: GlassSurfaceStyle.solid,
+          margin: EdgeInsets.zero,
+          children: [
+            for (final p in _players)
+              GlassListTile(
+                onTap: alreadyVoted
+                    ? null
+                    : () {
+                        if (isLan) {
+                          if (isHost) {
+                            _onClientAction(widget.prefs.deviceId, 'vote',
+                                {'targetId': p.id});
+                          } else {
+                            widget.lanSession!
+                                .sendAction('vote', {'targetId': p.id});
+                          }
+                        } else {
+                          _awardWinner(p.id);
+                        }
+                      },
+                leading: PlayerAvatar(player: p, size: 36),
+                title: Text(
+                  answers[p.id]?.toString() ?? '—',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: primary,
+                  ),
+                ),
+                subtitle: Text(
+                  p.name,
+                  style: TextStyle(fontSize: 12.5, color: secondary),
+                ),
+                trailing: Icon(CupertinoIcons.arrow_up_circle_fill,
+                    size: 20, color: widget.game.accent),
+              ),
+          ],
+        ),
+      ],
     );
   }
 }

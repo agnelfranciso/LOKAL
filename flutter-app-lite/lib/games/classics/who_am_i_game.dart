@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:math';
 import 'package:flutter/cupertino.dart';
-import 'package:lokal_lite/widgets/lite_glass_compat.dart';
+import 'package:flutter/services.dart';
+import '../../widgets/lite_glass_compat.dart';
 import '../../data/prompts_classics.dart';
 import '../../models/app_prefs.dart';
 import '../../models/game_catalog.dart';
@@ -34,6 +36,9 @@ class _WhoAmIGameScreenState extends State<WhoAmIGameScreen> {
   final Set<String> _guessedIds = {};
   int _passIdx = 0;
   bool _end = false;
+  int _prepSeconds = 0; // >0 while counting down 3..2..1 before reveal
+  bool _passRevealed = false;
+  Timer? _prepTimer;
 
   bool get isLan => widget.lanSession != null && widget.lanSession!.isActive;
   bool get isHost => !isLan || widget.lanSession!.isHost;
@@ -59,6 +64,7 @@ class _WhoAmIGameScreenState extends State<WhoAmIGameScreen> {
 
   @override
   void dispose() {
+    _prepTimer?.cancel();
     if (isLan) {
       widget.lanSession!.removeListener(_onLan);
       if (widget.lanSession!.onGameReplayed == _onReplay) {
@@ -93,6 +99,9 @@ class _WhoAmIGameScreenState extends State<WhoAmIGameScreen> {
     }
     _guessedIds.clear();
     _passIdx = 0;
+    _prepSeconds = 0;
+    _passRevealed = false;
+    _prepTimer?.cancel();
     _end = false;
     if (isLan) {
       _syncLan();
@@ -249,53 +258,163 @@ class _WhoAmIGameScreenState extends State<WhoAmIGameScreen> {
     );
   }
 
+  void _startPassPrep() {
+    _prepTimer?.cancel();
+    setState(() {
+      _prepSeconds = 3;
+      _passRevealed = false;
+    });
+    _prepTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      if (_prepSeconds > 1) {
+        if (widget.prefs.hapticsEnabled) HapticFeedback.selectionClick();
+        setState(() => _prepSeconds--);
+      } else {
+        _prepTimer?.cancel();
+        if (widget.prefs.hapticsEnabled) HapticFeedback.mediumImpact();
+        setState(() {
+          _prepSeconds = 0;
+          _passRevealed = true;
+        });
+      }
+    });
+  }
+
   Widget _buildPassView(Color primary, Color secondary, Color card) {
     final current = _players[_passIdx];
     final id = _identities[current.id] ?? 'Mystery';
-    return Padding(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text('Hold phone to ${current.name}’s forehead!',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: secondary)),
-          const SizedBox(height: 18),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
-            decoration: BoxDecoration(
-              color: card,
-              borderRadius: BorderRadius.circular(26),
-              border: Border.all(color: widget.game.accent.withValues(alpha: 0.45)),
-            ),
-            child: Text(
-              id,
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 34, fontWeight: FontWeight.w700, color: primary),
-            ),
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        physics: const BouncingScrollPhysics(),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: (constraints.maxHeight - 40).clamp(0.0, double.infinity),
           ),
-          const SizedBox(height: 24),
-          GlassButton.custom(
-            onTap: () {
-              current.score += 1;
-              if (_passIdx + 1 < _players.length) {
-                setState(() => _passIdx++);
-              } else {
-                setState(() => _end = true);
-              }
-            },
-            width: double.infinity,
-            height: 52,
-            shape: LokalTheme.btnShape,
-            style: GlassButtonStyle.prominent,
-            tintColor: widget.game.accent,
-            child: Text(
-              _passIdx + 1 < _players.length ? 'Guessed! Next Player' : 'Finish Round',
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: CupertinoColors.white),
-            ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              PlayerAvatar(player: current, size: 54),
+              const SizedBox(height: 10),
+              Text(
+                _passRevealed
+                    ? 'Ask Yes/No questions to guess!'
+                    : 'Hold phone to ${current.name}’s forehead!',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    fontSize: 17, fontWeight: FontWeight.w600, color: secondary),
+              ),
+              const SizedBox(height: 18),
+              Container(
+                width: double.infinity,
+                padding:
+                    const EdgeInsets.symmetric(vertical: 42, horizontal: 24),
+                decoration: BoxDecoration(
+                  color: card,
+                  borderRadius: BorderRadius.circular(26),
+                  border: Border.all(
+                      color: widget.game.accent.withValues(alpha: 0.45)),
+                ),
+                child: _passRevealed
+                    ? Text(
+                        id,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                            fontSize: 34,
+                            fontWeight: FontWeight.w700,
+                            color: primary),
+                      )
+                    : _prepSeconds > 0
+                        ? Column(
+                            children: [
+                              Text(
+                                '$_prepSeconds',
+                                style: TextStyle(
+                                  fontSize: 48,
+                                  fontWeight: FontWeight.w800,
+                                  color: widget.game.accent,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                'Raise phone to forehead — don’t peek!',
+                                textAlign: TextAlign.center,
+                                style:
+                                    TextStyle(fontSize: 13.5, color: secondary),
+                              ),
+                            ],
+                          )
+                        : Column(
+                            children: [
+                              Icon(CupertinoIcons.person_crop_circle_badge_checkmark,
+                                  size: 40, color: widget.game.accent),
+                              const SizedBox(height: 10),
+                              Text(
+                                'Ready, ${current.name}?',
+                                style: TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w700,
+                                  color: primary,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                'Tap below to start a 3-second countdown so you can place the phone on your forehead.',
+                                textAlign: TextAlign.center,
+                                style:
+                                    TextStyle(fontSize: 13.5, color: secondary),
+                              ),
+                            ],
+                          ),
+              ),
+              const SizedBox(height: 24),
+              if (!_passRevealed && _prepSeconds == 0)
+                GlassButton.custom(
+                  onTap: _startPassPrep,
+                  width: double.infinity,
+                  height: 52,
+                  shape: LokalTheme.btnShape,
+                  style: GlassButtonStyle.prominent,
+                  tintColor: widget.game.accent,
+                  child: const Text(
+                    'Start 3s Prep Countdown',
+                    style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: CupertinoColors.white),
+                  ),
+                )
+              else if (_passRevealed)
+                GlassButton.custom(
+                  onTap: () {
+                    current.score += 1;
+                    _passRevealed = false;
+                    _prepSeconds = 0;
+                    if (_passIdx + 1 < _players.length) {
+                      setState(() => _passIdx++);
+                    } else {
+                      setState(() => _end = true);
+                    }
+                  },
+                  width: double.infinity,
+                  height: 52,
+                  shape: LokalTheme.btnShape,
+                  style: GlassButtonStyle.prominent,
+                  tintColor: widget.game.accent,
+                  child: Text(
+                    _passIdx + 1 < _players.length
+                        ? 'Guessed! Next Player'
+                        : 'Finish Round',
+                    style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: CupertinoColors.white),
+                  ),
+                ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

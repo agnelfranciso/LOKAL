@@ -281,11 +281,18 @@ class _PassDeviceCurtainState extends State<PassDeviceCurtain>
     final card = LokalTheme.card(context);
     final border = LokalTheme.border(context);
 
-    return Padding(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        physics: const BouncingScrollPhysics(),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: (constraints.maxHeight - 40).clamp(0.0, double.infinity),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
           PlayerAvatar(player: widget.player, size: 64),
           const SizedBox(height: 12),
           Text(
@@ -432,6 +439,8 @@ class _PassDeviceCurtainState extends State<PassDeviceCurtain>
                 : const SizedBox.shrink(),
           ),
         ],
+          ),
+        ),
       ),
     );
   }

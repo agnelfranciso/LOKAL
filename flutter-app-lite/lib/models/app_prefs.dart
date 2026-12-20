@@ -59,6 +59,7 @@ class UserPrefs {
   final bool soundEffects;
   final bool largeCardText;
   final bool usePlayerList;
+  final bool randomizePlayerList;
   final bool devOptionsUnlocked;
   final Map<String, List<String>> customWordLists;
   final List<PlayerListGroup> playerLists;
@@ -83,6 +84,7 @@ class UserPrefs {
     this.soundEffects = true,
     this.largeCardText = false,
     this.usePlayerList = false,
+    this.randomizePlayerList = false,
     this.devOptionsUnlocked = false,
     this.customWordLists = const {},
     this.playerLists = const [],
@@ -108,6 +110,7 @@ class UserPrefs {
     bool? soundEffects,
     bool? largeCardText,
     bool? usePlayerList,
+    bool? randomizePlayerList,
     bool? devOptionsUnlocked,
     Map<String, List<String>>? customWordLists,
     List<PlayerListGroup>? playerLists,
@@ -132,6 +135,7 @@ class UserPrefs {
       soundEffects: soundEffects ?? this.soundEffects,
       largeCardText: largeCardText ?? this.largeCardText,
       usePlayerList: usePlayerList ?? this.usePlayerList,
+      randomizePlayerList: randomizePlayerList ?? this.randomizePlayerList,
       devOptionsUnlocked: devOptionsUnlocked ?? this.devOptionsUnlocked,
       customWordLists: customWordLists ?? this.customWordLists,
       playerLists: playerLists ?? this.playerLists,
@@ -160,6 +164,7 @@ class PrefsStore {
   static const _kSoundEffects = 'lokal_sound_effects';
   static const _kLargeCardText = 'lokal_large_card_text';
   static const _kUsePlayerList = 'lokal_use_player_list';
+  static const _kRandomizePlayerList = 'lokal_randomize_player_list';
   static const _kDevUnlocked = 'lokal_dev_unlocked';
   static const _kCustomWordLists = 'lokal_custom_word_lists';
   static const _kPlayerLists = 'lokal_player_lists';
@@ -226,6 +231,7 @@ class PrefsStore {
       soundEffects: _sp.getBool(_kSoundEffects) ?? true,
       largeCardText: _sp.getBool(_kLargeCardText) ?? false,
       usePlayerList: _sp.getBool(_kUsePlayerList) ?? false,
+      randomizePlayerList: _sp.getBool(_kRandomizePlayerList) ?? false,
       devOptionsUnlocked: _sp.getBool(_kDevUnlocked) ?? false,
       customWordLists: customWords,
       playerLists: lists,
@@ -252,6 +258,7 @@ class PrefsStore {
     await _sp.setBool(_kSoundEffects, prefs.soundEffects);
     await _sp.setBool(_kLargeCardText, prefs.largeCardText);
     await _sp.setBool(_kUsePlayerList, prefs.usePlayerList);
+    await _sp.setBool(_kRandomizePlayerList, prefs.randomizePlayerList);
     await _sp.setBool(_kDevUnlocked, prefs.devOptionsUnlocked);
     await _sp.setString(_kCustomWordLists, jsonEncode(prefs.customWordLists));
     await _sp.setString(
