@@ -23,16 +23,13 @@ Builds:
       - flutter@3.50.3
     rm:
       - flutter-app/ios
+      - flutter-app/windows
     prebuild:
-      - export PUB_CACHE=$(pwd)/.pub-cache
+      - export PUB_CACHE=/tmp/pub-cache
       - $$$/bin/flutter config --no-analytics
       - $$$/bin/flutter pub get --enforce-lockfile
-    scanignore:
-      - $$$/bin/cache
-    scandelete:
-      - .pub-cache
     build:
-      - export PUB_CACHE=$(pwd)/.pub-cache
+      - export PUB_CACHE=/tmp/pub-cache
       - $$$/bin/flutter build apk --release --dart-define=FDROID_BUILD=true
 
 AutoUpdateMode: Version
