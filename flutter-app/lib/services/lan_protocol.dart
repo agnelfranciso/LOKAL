@@ -119,9 +119,8 @@ class LanProtocol {
 
   static String generateRoomCode({bool isPublic = true}) {
     final rng = Random.secure();
-    final length = isPublic ? 4 : 24;
-    return List.generate(
-        length, (_) => _alphabet[rng.nextInt(_alphabet.length)]).join();
+    return List.generate(4, (_) => _alphabet[rng.nextInt(_alphabet.length)])
+        .join();
   }
 
   static String normalizeCode(String input) {
@@ -129,8 +128,7 @@ class LanProtocol {
   }
 
   static bool isValidRoomCode(String code) =>
-      (code.length == 4 || code.length == 24) &&
-      code.split('').every(_alphabet.contains);
+      code.length == 4 && code.split('').every(_alphabet.contains);
 }
 
 class RoomAnnouncement {

@@ -31,6 +31,7 @@ class _JoinScreenState extends State<JoinScreen> {
   final LanClient _scanner = LanClient();
   final TextEditingController _codeCtrl = TextEditingController();
   final TextEditingController _ipCtrl = TextEditingController();
+  final FocusNode _codeFocusNode = FocusNode();
 
   List<RoomAnnouncement> _publicRooms = [];
   bool _joining = false;
@@ -46,10 +47,15 @@ class _JoinScreenState extends State<JoinScreen> {
   @override
   void initState() {
     super.initState();
+    _codeFocusNode.addListener(_onCodeFocusChanged);
     _scanner.onRoomsUpdated = (rooms) {
       if (mounted) setState(() => _publicRooms = rooms);
     };
     _refreshNetworkAndScan();
+  }
+
+  void _onCodeFocusChanged() {
+    if (mounted) setState(() {});
   }
 
   bool _shownNoWifiPopup = false;
@@ -92,6 +98,8 @@ class _JoinScreenState extends State<JoinScreen> {
   @override
   void dispose() {
     _scanner.stopDiscovery();
+    _codeFocusNode.removeListener(_onCodeFocusChanged);
+    _codeFocusNode.dispose();
     _codeCtrl.dispose();
     _ipCtrl.dispose();
     super.dispose();
@@ -108,7 +116,7 @@ class _JoinScreenState extends State<JoinScreen> {
     final code = LanProtocol.normalizeCode(_codeCtrl.text);
     if (!LanProtocol.isValidRoomCode(code)) {
       setState(
-          () => _statusError = 'Enter the complete room code from the host.');
+          () => _statusError = 'Enter the 4-character room code from the host.');
       return;
     }
     setState(() {
@@ -145,7 +153,7 @@ class _JoinScreenState extends State<JoinScreen> {
     final code = LanProtocol.normalizeCode(_codeCtrl.text);
     if (!LanProtocol.isValidRoomCode(code)) {
       setState(
-          () => _statusError = 'Enter the complete room code from the host.');
+          () => _statusError = 'Enter the 4-character room code from the host.');
       return;
     }
     setState(() {
@@ -197,6 +205,91 @@ class _JoinScreenState extends State<JoinScreen> {
         _statusError = 'Failed to join room: $e';
       });
     }
+  }
+
+  Widget _buildCodeBoxes(
+    Color primary,
+    Color secondary,
+    Color chip,
+    Color border,
+  ) {
+    final code = _codeCtrl.text.toUpperCase();
+    final hasFocus = _codeFocusNode.hasFocus;
+    final activeIdx = code.length.clamp(0, 3);
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _codeFocusNode.requestFocus(),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: List.generate(4, (i) {
+              final hasChar = i < code.length;
+              final isActive = (hasFocus && i == activeIdx && !hasChar) ||
+                  (hasFocus && i == 3 && code.length == 4);
+              return Container(
+                width: 58,
+                height: 64,
+                margin: EdgeInsets.only(right: i < 3 ? 10 : 0),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: chip,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: isActive
+                        ? LokalTheme.blue
+                        : hasChar
+                            ? LokalTheme.blue.withValues(alpha: 0.45)
+                            : border,
+                    width: isActive ? 2 : 1,
+                  ),
+                ),
+                child: Text(
+                  hasChar ? code[i] : '',
+                  style: TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w800,
+                    color: primary,
+                  ),
+                ),
+              );
+            }),
+          ),
+          Positioned.fill(
+            child: Opacity(
+              opacity: 0.0,
+              child: CupertinoTextField(
+                controller: _codeCtrl,
+                focusNode: _codeFocusNode,
+                maxLength: 4,
+                autocorrect: false,
+                enableSuggestions: false,
+                showCursor: false,
+                textCapitalization: TextCapitalization.characters,
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9]')),
+                ],
+                onChanged: (v) {
+                  final upper = v.toUpperCase();
+                  if (upper != v) {
+                    _codeCtrl.value = TextEditingValue(
+                      text: upper,
+                      selection: TextSelection.collapsed(offset: upper.length),
+                    );
+                  }
+                  if (upper.length == 4) {
+                    HapticFeedback.selectionClick();
+                  }
+                  setState(() {});
+                },
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -351,7 +444,7 @@ class _JoinScreenState extends State<JoinScreen> {
                                     ),
                                   ),
                                   Text(
-                                    '4-character public code or 24-character private key',
+                                    '4-character code from the host',
                                     style: TextStyle(
                                         fontSize: 12.5, color: secondary),
                                   ),
@@ -361,45 +454,7 @@ class _JoinScreenState extends State<JoinScreen> {
                           ],
                         ),
                         const SizedBox(height: 16),
-                        CupertinoTextField(
-                          controller: _codeCtrl,
-                          maxLength: 24,
-                          textCapitalization: TextCapitalization.characters,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.allow(
-                                RegExp(r'[A-Za-z0-9]')),
-                          ],
-                          textAlign: TextAlign.center,
-                          placeholder: 'Paste code from host',
-                          placeholderStyle: TextStyle(
-                            color: secondary.withValues(alpha: 0.5),
-                            letterSpacing: 2,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                          ),
-                          style: TextStyle(
-                            color: primary,
-                            letterSpacing: 2,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                          ),
-                          padding: const EdgeInsets.symmetric(
-                              vertical: 14, horizontal: 16),
-                          decoration: BoxDecoration(
-                            color: chip,
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          onChanged: (v) {
-                            final upper = v.toUpperCase();
-                            if (upper != v) {
-                              _codeCtrl.value = TextEditingValue(
-                                text: upper,
-                                selection: TextSelection.collapsed(
-                                    offset: upper.length),
-                              );
-                            }
-                          },
-                        ),
+                        _buildCodeBoxes(primary, secondary, chip, border),
                         const SizedBox(height: 14),
                         if (_statusError != null) ...[
                           Text(
@@ -475,7 +530,7 @@ class _JoinScreenState extends State<JoinScreen> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            'Make sure everyone is on the same Wi-Fi. Private rooms do not appear in scans; connect with the host IP and 24-character key.',
+                            'Make sure everyone is on the same Wi-Fi. Private rooms do not appear in scans; connect with the host IP and 4-character code.',
                             textAlign: TextAlign.center,
                             style: TextStyle(fontSize: 12.5, color: secondary),
                           ),

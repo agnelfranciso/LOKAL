@@ -12,6 +12,7 @@ void main() {
   test('private room info hides its key and rejects duplicate player IDs',
       () async {
     final code = LanProtocol.generateRoomCode(isPublic: false);
+    expect(code.length, 4);
     final host = LanHost(
       code: code,
       gameId: 'impostor',
@@ -60,13 +61,13 @@ void main() {
     final hostNonce = LanSecureChannel.randomBytes(32);
     final clientNonce = LanSecureChannel.randomBytes(32);
     final host = await LanSecureChannel.derive(
-      code: 'A2C4E6G8HJKMNPQRSTUVWXYZ23',
+      code: 'A2C4',
       hostNonce: hostNonce,
       clientNonce: clientNonce,
       isHost: true,
     );
     final client = await LanSecureChannel.derive(
-      code: 'A2C4E6G8HJKMNPQRSTUVWXYZ23',
+      code: 'A2C4',
       hostNonce: hostNonce,
       clientNonce: clientNonce,
       isHost: false,
@@ -92,13 +93,13 @@ void main() {
     final hostNonce = LanSecureChannel.randomBytes(32);
     final clientNonce = LanSecureChannel.randomBytes(32);
     final host = await LanSecureChannel.derive(
-      code: 'A2C4E6G8HJKMNPQRSTUVWXYZ23',
+      code: 'A2C4',
       hostNonce: hostNonce,
       clientNonce: clientNonce,
       isHost: true,
     );
     final client = await LanSecureChannel.derive(
-      code: 'B2C4E6G8HJKMNPQRSTUVWXYZ23',
+      code: 'B2C4',
       hostNonce: hostNonce,
       clientNonce: clientNonce,
       isHost: false,

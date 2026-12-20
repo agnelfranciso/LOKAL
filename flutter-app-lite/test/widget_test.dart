@@ -139,7 +139,7 @@ void main() {
       final publicCode = LanProtocol.generateRoomCode(isPublic: true);
       final privateKey = LanProtocol.generateRoomCode(isPublic: false);
       expect(publicCode.length, 4);
-      expect(privateKey.length, 24);
+      expect(privateKey.length, 4);
       expect(LanProtocol.isValidRoomCode(publicCode), isTrue);
       expect(LanProtocol.isValidRoomCode(privateKey), isTrue);
     }
