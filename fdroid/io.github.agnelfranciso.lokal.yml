@@ -22,11 +22,7 @@ Builds:
     srclibs:
       - flutter@3.50.3
     rm:
-      - ios
-      - linux
-      - macos
-      - web
-      - windows
+      - flutter-app/ios
     prebuild:
       - export PUB_CACHE=$(pwd)/.pub-cache
       - $$$/bin/flutter config --no-analytics
