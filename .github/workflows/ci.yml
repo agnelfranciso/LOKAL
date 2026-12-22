@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [flutter-app, flutter-app-lite]
+        app: [LOKAL, LOKAL Lite]
 
     defaults:
       run:

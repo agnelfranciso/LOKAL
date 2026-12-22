@@ -1,6 +1,6 @@
 # LOKAL Game Library (47 Games)
 
-Complete guide to all **47 built-in games** in LOKAL (`flutter-app` and `flutter-app-lite`).
+Complete guide to all **47 built-in games** in LOKAL (`LOKAL/` and `LOKAL Lite/`).
 
 ---
 

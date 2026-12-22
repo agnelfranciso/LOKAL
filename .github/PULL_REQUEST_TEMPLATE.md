@@ -5,7 +5,7 @@
 - 
 
 ## Checklist
-- [ ] Tested in `flutter-app` (`flutter test`)
-- [ ] Synced applicable changes to `flutter-app-lite` (`flutter test`)
+- [ ] Tested in `LOKAL` (`flutter test`)
+- [ ] Synced applicable changes to `LOKAL Lite` (`flutter test`)
 - [ ] Checked `flutter analyze --no-fatal-infos`
 - [ ] Updated `README.md` or `CUSTOM.md` if needed

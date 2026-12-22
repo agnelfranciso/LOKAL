@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="flutter-app/assets/images/lokal_logo.png" alt="LOKAL Logo" width="112" />
+<img src="LOKAL/assets/images/lokal_logo.png" alt="LOKAL Logo" width="112" />
 
 # LOKAL
 
@@ -41,7 +41,7 @@ LOKAL brings 47 social deduction, party, classic, and date-night games together 
 
 ## Two Editions, One LAN Ecosystem
 
-| Feature | `LOKAL` (`flutter-app`) | `LOKAL Lite` (`flutter-app-lite`) |
+| Feature | `LOKAL` (`LOKAL/`) | `LOKAL Lite` (`LOKAL Lite/`) |
 |---|---|---|
 | **All 47 Games** | Yes | Yes |
 | **Offline LAN Cross-Play** | Yes (Host & Join with Lite) | Yes (Host & Join with Main) |
@@ -84,8 +84,8 @@ See **[CUSTOM.md](CUSTOM.md)** for the full JSON schema and all 20 supported gam
 ## Build & Test from Source
 
 ```bash
-# Main app (use flutter-app-lite for LOKAL Lite)
-cd flutter-app
+# Main app (use "LOKAL Lite" for LOKAL Lite)
+cd LOKAL
 flutter pub get
 flutter analyze --no-fatal-infos
 flutter test
