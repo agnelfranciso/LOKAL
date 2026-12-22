@@ -146,42 +146,26 @@ class _MainShellState extends State<MainShell> {
   Future<void> _checkForUpdates() async {
     final update = await ReleaseUpdateService.checkForUpdate();
     if (!mounted || update == null) return;
-    await showCupertinoDialog<void>(
+    final sizeLabel = update.apkSizeBytes > 0
+        ? ' (${update.abiLabel}, ${(update.apkSizeBytes / (1024 * 1024)).toStringAsFixed(1)} MB)'
+        : '';
+    var openUpdater = false;
+    await showGlassConfirmationDialog(
       context: context,
-      builder: (dialogContext) => CupertinoAlertDialog(
-        title: const Text('LOKAL Lite update available'),
-        content: Text('Version ${update.version} is ready to download.'),
-        actions: [
-          CupertinoDialogAction(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Later'),
-          ),
-          CupertinoDialogAction(
-            isDefaultAction: true,
-            onPressed: () async {
-              Navigator.of(dialogContext).pop();
-              await Clipboard.setData(
-                  ClipboardData(text: update.url.toString()));
-              if (mounted) {
-                showCupertinoDialog<void>(
-                  context: context,
-                  builder: (context) => CupertinoAlertDialog(
-                    content: const Text('Release link copied to clipboard.'),
-                    actions: [
-                      CupertinoDialogAction(
-                        onPressed: () => Navigator.of(context).pop(),
-                        child: const Text('OK'),
-                      ),
-                    ],
-                  ),
-                );
-              }
-            },
-            child: const Text('Copy release link'),
-          ),
-        ],
-      ),
+      title: 'Update Available (${update.version})',
+      message:
+          'A newer version of LOKAL Lite is ready$sizeLabel. Open the in-app updater to download and install?',
+      actions: [
+        GlassConfirmationDialogAction(
+          label: 'Update Now',
+          isPrimary: true,
+          onPressed: () => openUpdater = true,
+        ),
+      ],
     );
+    if (openUpdater && mounted) {
+      SettingsScreen.openUpdaterSheet(context, preloadedUpdate: update);
+    }
   }
 
   @override

@@ -257,30 +257,26 @@ class _MainShellState extends State<MainShell> {
   Future<void> _checkForUpdates() async {
     final update = await ReleaseUpdateService.checkForUpdate();
     if (!mounted || update == null) return;
-    await showCupertinoDialog<void>(
+    final sizeLabel = update.apkSizeBytes > 0
+        ? ' (${update.abiLabel}, ${(update.apkSizeBytes / (1024 * 1024)).toStringAsFixed(1)} MB)'
+        : '';
+    var openUpdater = false;
+    await showGlassConfirmationDialog(
       context: context,
-      builder: (dialogContext) => CupertinoAlertDialog(
-        title: const Text('LOKAL update available'),
-        content: Text('Version ${update.version} is ready to download.'),
-        actions: [
-          CupertinoDialogAction(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Later'),
-          ),
-          CupertinoDialogAction(
-            isDefaultAction: true,
-            onPressed: () async {
-              Navigator.of(dialogContext).pop();
-              await launchUrl(
-                update.url,
-                mode: LaunchMode.externalApplication,
-              );
-            },
-            child: const Text('View release'),
-          ),
-        ],
-      ),
+      title: 'Update Available (${update.version})',
+      message:
+          'A newer version of LOKAL is ready$sizeLabel. Open the in-app updater to download and install?',
+      actions: [
+        GlassConfirmationDialogAction(
+          label: 'Update Now',
+          isPrimary: true,
+          onPressed: () => openUpdater = true,
+        ),
+      ],
     );
+    if (openUpdater && mounted) {
+      SettingsScreen.openUpdaterSheet(context, preloadedUpdate: update);
+    }
   }
 
   @override

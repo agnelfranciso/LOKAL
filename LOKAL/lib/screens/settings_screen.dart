@@ -25,6 +25,12 @@ class SettingsScreen extends StatefulWidget {
     this.lanSession,
   });
 
+  static void openUpdaterSheet(
+    BuildContext context, {
+    ReleaseUpdateInfo? preloadedUpdate,
+  }) =>
+      _openLokalUpdaterSheet(context, preloadedUpdate: preloadedUpdate);
+
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
@@ -1527,438 +1533,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   void _openUpdaterSheet(BuildContext context) {
-    Future<UpdateCheckResult> checkFuture =
-        ReleaseUpdateService.checkManually();
-    bool downloading = false;
-    double progress = 0;
-    int receivedBytes = 0;
-    int totalBytes = 0;
-    String? downloadedApkPath;
-    bool needsInstallPerm = false;
-    String? downloadError;
-
-    String fmtMb(int bytes) =>
-        '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
-
-    GlassModalSheet.show(
-      context: context,
-      surfaceStyle: GlassSurfaceStyle.solid,
-      initialState: GlassSheetState.half,
-      builder: (ctx) => StatefulBuilder(
-        builder: (sheetCtx, setSheet) {
-          final primary = LokalTheme.primaryText(sheetCtx);
-          final secondary = LokalTheme.secondaryText(sheetCtx);
-          final card = LokalTheme.cardElevated(sheetCtx);
-          final border = LokalTheme.border(sheetCtx);
-
-          return InheritedGlassSurfaceStyle(
-            surfaceStyle: GlassSurfaceStyle.solid,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-              child: FutureBuilder<UpdateCheckResult>(
-                future: checkFuture,
-                builder: (_, snap) {
-                  final waiting =
-                      snap.connectionState != ConnectionState.done;
-                  final result = snap.data;
-                  final hasUpdate = !waiting &&
-                      result?.status == UpdateCheckStatus.updateAvailable &&
-                      result?.update != null;
-                  final update = result?.update;
-
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            width: 38,
-                            height: 38,
-                            decoration: BoxDecoration(
-                              color: (hasUpdate
-                                      ? LokalTheme.green
-                                      : LokalTheme.blue)
-                                  .withValues(alpha: 0.16),
-                              borderRadius: BorderRadius.circular(11),
-                            ),
-                            child: Icon(
-                              hasUpdate
-                                  ? CupertinoIcons.arrow_down_circle_fill
-                                  : CupertinoIcons.checkmark_shield_fill,
-                              size: 20,
-                              color: hasUpdate
-                                  ? LokalTheme.green
-                                  : LokalTheme.blue,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'LOKAL Updater',
-                                  style: TextStyle(
-                                    fontSize: 19,
-                                    fontWeight: FontWeight.w700,
-                                    color: primary,
-                                  ),
-                                ),
-                                Text(
-                                  waiting
-                                      ? 'Checking GitHub Releases…'
-                                      : hasUpdate
-                                          ? 'New release ready to install'
-                                          : 'Automatic self-update',
-                                  style: TextStyle(
-                                      fontSize: 12.5, color: secondary),
-                                ),
-                              ],
-                            ),
-                          ),
-                          GlassIconButton(
-                            icon: const Icon(CupertinoIcons.xmark, size: 17),
-                            onPressed: () => Navigator.of(sheetCtx).pop(),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: card,
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: border),
-                        ),
-                        child: waiting
-                            ? Row(
-                                children: [
-                                  const CupertinoActivityIndicator(),
-                                  const SizedBox(width: 12),
-                                  Text(
-                                    'Checking GitHub Releases…',
-                                    style: TextStyle(
-                                        fontSize: 15, color: primary),
-                                  ),
-                                ],
-                              )
-                            : result == null ||
-                                    result.status == UpdateCheckStatus.error
-                                ? Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      const Text(
-                                        'Could not check for updates',
-                                        style: TextStyle(
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.w700,
-                                          color: LokalTheme.orange,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 6),
-                                      Text(
-                                        result?.error ??
-                                            'Please check your internet connection.',
-                                        style: TextStyle(
-                                            fontSize: 13.5, color: secondary),
-                                      ),
-                                    ],
-                                  )
-                                : hasUpdate && update != null
-                                    ? Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Row(
-                                            children: [
-                                              Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                        horizontal: 10,
-                                                        vertical: 4),
-                                                decoration: BoxDecoration(
-                                                  color: LokalTheme.green
-                                                      .withValues(alpha: 0.16),
-                                                  borderRadius:
-                                                      BorderRadius.circular(99),
-                                                ),
-                                                child: Text(
-                                                  'v${result!.currentVersion} → ${update.version}',
-                                                  style: const TextStyle(
-                                                    fontSize: 12.5,
-                                                    fontWeight: FontWeight.w700,
-                                                    color: LokalTheme.green,
-                                                  ),
-                                                ),
-                                              ),
-                                              const Spacer(),
-                                              if (update.apkSizeBytes > 0)
-                                                Text(
-                                                  '${update.abiLabel} · ${fmtMb(update.apkSizeBytes)}',
-                                                  style: TextStyle(
-                                                    fontSize: 12,
-                                                    fontWeight: FontWeight.w600,
-                                                    color: secondary,
-                                                  ),
-                                                ),
-                                            ],
-                                          ),
-                                          if (update.notes.isNotEmpty) ...[
-                                            const SizedBox(height: 12),
-                                            ConstrainedBox(
-                                              constraints: const BoxConstraints(
-                                                  maxHeight: 150),
-                                              child: SingleChildScrollView(
-                                                child: Text(
-                                                  ReleaseUpdateService
-                                                      .cleanChangelog(
-                                                          update.notes),
-                                                  style: TextStyle(
-                                                    fontSize: 13,
-                                                    height: 1.45,
-                                                    color: primary,
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ],
-                                      )
-                                    : Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          const Text(
-                                            'LOKAL is up to date',
-                                            style: TextStyle(
-                                              fontSize: 17,
-                                              fontWeight: FontWeight.w700,
-                                              color: LokalTheme.green,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            'Installed version: v${result!.currentVersion}',
-                                            style: TextStyle(
-                                                fontSize: 13,
-                                                color: secondary),
-                                          ),
-                                        ],
-                                      ),
-                      ),
-                      if (downloading || downloadedApkPath != null) ...[
-                        const SizedBox(height: 14),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: card,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: border),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    downloading
-                                        ? 'Downloading APK…'
-                                        : needsInstallPerm
-                                            ? 'Permission needed in Settings'
-                                            : 'Download ready',
-                                    style: TextStyle(
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: needsInstallPerm
-                                          ? LokalTheme.orange
-                                          : primary,
-                                    ),
-                                  ),
-                                  Text(
-                                    totalBytes > 0
-                                        ? '${(progress * 100).round()}% · ${fmtMb(receivedBytes)} / ${fmtMb(totalBytes)}'
-                                        : '${(progress * 100).round()}%',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: secondary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 10),
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(99),
-                                child: SizedBox(
-                                  height: 7,
-                                  child: Stack(
-                                    children: [
-                                      Container(
-                                        color: secondary.withValues(alpha: 0.2),
-                                      ),
-                                      FractionallySizedBox(
-                                        widthFactor:
-                                            downloading ? progress : 1.0,
-                                        child: Container(
-                                          color: needsInstallPerm
-                                              ? LokalTheme.orange
-                                              : LokalTheme.green,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              if (needsInstallPerm) ...[
-                                const SizedBox(height: 8),
-                                Text(
-                                  'Enable "Allow from this source" in Android Settings, then tap Install APK below.',
-                                  style: TextStyle(
-                                      fontSize: 12, color: secondary),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ],
-                      if (downloadError != null) ...[
-                        const SizedBox(height: 10),
-                        Text(
-                          downloadError!,
-                          style: const TextStyle(
-                              fontSize: 12.5, color: LokalTheme.red),
-                        ),
-                      ],
-                      const SizedBox(height: 16),
-                      if (hasUpdate && update != null) ...[
-                        GlassButton.custom(
-                          onTap: downloading
-                              ? () {}
-                              : () async {
-                                  if (downloadedApkPath != null) {
-                                    final st = await ReleaseUpdateService
-                                        .installLocalApk(downloadedApkPath!);
-                                    if (!sheetCtx.mounted) return;
-                                    setSheet(() {
-                                      needsInstallPerm =
-                                          st == 'permission_required';
-                                    });
-                                    return;
-                                  }
-                                  if (update.apkUrl == null) {
-                                    await launchUrl(update.url,
-                                        mode: LaunchMode.externalApplication);
-                                    return;
-                                  }
-                                  setSheet(() {
-                                    downloading = true;
-                                    progress = 0;
-                                    downloadError = null;
-                                    needsInstallPerm = false;
-                                  });
-                                  try {
-                                    final dl = await ReleaseUpdateService
-                                        .downloadAndInstallUpdate(
-                                      update,
-                                      onProgress: (pct, rec, tot) {
-                                        if (!sheetCtx.mounted) return;
-                                        setSheet(() {
-                                          progress = pct;
-                                          receivedBytes = rec;
-                                          totalBytes = tot;
-                                        });
-                                      },
-                                    );
-                                    if (!sheetCtx.mounted) return;
-                                    setSheet(() {
-                                      downloading = false;
-                                      downloadedApkPath = dl.filePath;
-                                      needsInstallPerm =
-                                          dl.status == 'permission_required';
-                                    });
-                                  } catch (e) {
-                                    if (!sheetCtx.mounted) return;
-                                    setSheet(() {
-                                      downloading = false;
-                                      downloadError = 'Download failed: $e';
-                                    });
-                                  }
-                                },
-                          width: double.infinity,
-                          height: 50,
-                          shape: LokalTheme.btnShape,
-                          style: GlassButtonStyle.prominent,
-                          tintColor: needsInstallPerm
-                              ? LokalTheme.orange
-                              : LokalTheme.green,
-                          child: Text(
-                            downloading
-                                ? 'Downloading ${(progress * 100).round()}%…'
-                                : downloadedApkPath != null
-                                    ? (needsInstallPerm
-                                        ? 'Install Downloaded APK'
-                                        : 'Open Android Installer')
-                                    : 'Download & Install ${update.version}',
-                            style: const TextStyle(
-                              fontSize: 15.5,
-                              fontWeight: FontWeight.w600,
-                              color: CupertinoColors.white,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Center(
-                          child: CupertinoButton(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 6),
-                            onPressed: () => launchUrl(
-                              update.url,
-                              mode: LaunchMode.externalApplication,
-                            ),
-                            child: Text(
-                              'View Release on GitHub',
-                              style:
-                                  TextStyle(fontSize: 13, color: secondary),
-                            ),
-                          ),
-                        ),
-                      ] else if (!waiting)
-                        GlassButton.custom(
-                          onTap: () {
-                            setSheet(() {
-                              checkFuture =
-                                  ReleaseUpdateService.checkManually();
-                            });
-                          },
-                          width: double.infinity,
-                          height: 48,
-                          shape: LokalTheme.btnShape,
-                          style: GlassButtonStyle.filled,
-                          tintColor: LokalTheme.blue,
-                          child: const Text(
-                            'Check Again',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                              color: LokalTheme.blue,
-                            ),
-                          ),
-                        ),
-                    ],
-                  );
-                },
-              ),
-            ),
-          );
-        },
-      ),
-    );
+    SettingsScreen.openUpdaterSheet(context);
   }
+
 
   void _pushSubPage(
     BuildContext context,
@@ -2074,4 +1651,451 @@ class _SettingsSubPageState extends State<_SettingsSubPage> {
       ),
     );
   }
+}
+
+void _openLokalUpdaterSheet(
+  BuildContext context, {
+  ReleaseUpdateInfo? preloadedUpdate,
+}) {
+Future<UpdateCheckResult> checkFuture = preloadedUpdate != null
+    ? ReleaseUpdateService.getInstalledVersion().then(
+        (ver) => UpdateCheckResult(
+          status: UpdateCheckStatus.updateAvailable,
+          currentVersion: ver,
+          update: preloadedUpdate,
+        ),
+      )
+    : ReleaseUpdateService.checkManually();
+bool downloading = false;
+double progress = 0;
+int receivedBytes = 0;
+int totalBytes = 0;
+String? downloadedApkPath;
+bool needsInstallPerm = false;
+String? downloadError;
+
+String fmtMb(int bytes) =>
+    '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+
+GlassModalSheet.show(
+    context: context,
+    surfaceStyle: GlassSurfaceStyle.solid,
+    initialState: GlassSheetState.half,
+    builder: (ctx) => StatefulBuilder(
+      builder: (sheetCtx, setSheet) {
+        final primary = LokalTheme.primaryText(sheetCtx);
+        final secondary = LokalTheme.secondaryText(sheetCtx);
+        final card = LokalTheme.cardElevated(sheetCtx);
+        final border = LokalTheme.border(sheetCtx);
+
+        return InheritedGlassSurfaceStyle(
+          surfaceStyle: GlassSurfaceStyle.solid,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+            child: FutureBuilder<UpdateCheckResult>(
+              future: checkFuture,
+              builder: (_, snap) {
+                final waiting =
+                    snap.connectionState != ConnectionState.done;
+                final result = snap.data;
+                final hasUpdate = !waiting &&
+                    result?.status == UpdateCheckStatus.updateAvailable &&
+                    result?.update != null;
+                final update = result?.update;
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            color: (hasUpdate
+                                    ? LokalTheme.green
+                                    : LokalTheme.blue)
+                                .withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(11),
+                          ),
+                          child: Icon(
+                            hasUpdate
+                                ? CupertinoIcons.arrow_down_circle_fill
+                                : CupertinoIcons.checkmark_shield_fill,
+                            size: 20,
+                            color: hasUpdate
+                                ? LokalTheme.green
+                                : LokalTheme.blue,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'LOKAL Updater',
+                                style: TextStyle(
+                                  fontSize: 19,
+                                  fontWeight: FontWeight.w700,
+                                  color: primary,
+                                ),
+                              ),
+                              Text(
+                                waiting
+                                    ? 'Checking GitHub Releases…'
+                                    : hasUpdate
+                                        ? 'New release ready to install'
+                                        : 'Automatic self-update',
+                                style: TextStyle(
+                                    fontSize: 12.5, color: secondary),
+                              ),
+                            ],
+                          ),
+                        ),
+                        GlassIconButton(
+                          icon: const Icon(CupertinoIcons.xmark, size: 17),
+                          onPressed: () => Navigator.of(sheetCtx).pop(),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: card,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: border),
+                      ),
+                      child: waiting
+                          ? Row(
+                              children: [
+                                const CupertinoActivityIndicator(),
+                                const SizedBox(width: 12),
+                                Text(
+                                  'Checking GitHub Releases…',
+                                  style: TextStyle(
+                                      fontSize: 15, color: primary),
+                                ),
+                              ],
+                            )
+                          : result == null ||
+                                  result.status == UpdateCheckStatus.error
+                              ? Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'Could not check for updates',
+                                      style: TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w700,
+                                        color: LokalTheme.orange,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      result?.error ??
+                                          'Please check your internet connection.',
+                                      style: TextStyle(
+                                          fontSize: 13.5, color: secondary),
+                                    ),
+                                  ],
+                                )
+                              : hasUpdate && update != null
+                                  ? Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 10,
+                                                      vertical: 4),
+                                              decoration: BoxDecoration(
+                                                color: LokalTheme.green
+                                                    .withValues(alpha: 0.16),
+                                                borderRadius:
+                                                    BorderRadius.circular(99),
+                                              ),
+                                              child: Text(
+                                                'v${result!.currentVersion} → ${update.version}',
+                                                style: const TextStyle(
+                                                  fontSize: 12.5,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: LokalTheme.green,
+                                                ),
+                                              ),
+                                            ),
+                                            const Spacer(),
+                                            if (update.apkSizeBytes > 0)
+                                              Text(
+                                                '${update.abiLabel} · ${fmtMb(update.apkSizeBytes)}',
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: secondary,
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                        if (update.notes.isNotEmpty) ...[
+                                          const SizedBox(height: 12),
+                                          ConstrainedBox(
+                                            constraints: const BoxConstraints(
+                                                maxHeight: 150),
+                                            child: SingleChildScrollView(
+                                              child: Text(
+                                                ReleaseUpdateService
+                                                    .cleanChangelog(
+                                                        update.notes),
+                                                style: TextStyle(
+                                                  fontSize: 13,
+                                                  height: 1.45,
+                                                  color: primary,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ],
+                                    )
+                                  : Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        const Text(
+                                          'LOKAL is up to date',
+                                          style: TextStyle(
+                                            fontSize: 17,
+                                            fontWeight: FontWeight.w700,
+                                            color: LokalTheme.green,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          'Installed version: v${result!.currentVersion}',
+                                          style: TextStyle(
+                                              fontSize: 13,
+                                              color: secondary),
+                                        ),
+                                      ],
+                                    ),
+                    ),
+                    if (downloading || downloadedApkPath != null) ...[
+                      const SizedBox(height: 14),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: card,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: border),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment:
+                                  MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  downloading
+                                      ? 'Downloading APK…'
+                                      : needsInstallPerm
+                                          ? 'Permission needed in Settings'
+                                          : 'Download ready',
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: needsInstallPerm
+                                        ? LokalTheme.orange
+                                        : primary,
+                                  ),
+                                ),
+                                Text(
+                                  totalBytes > 0
+                                      ? '${(progress * 100).round()}% · ${fmtMb(receivedBytes)} / ${fmtMb(totalBytes)}'
+                                      : '${(progress * 100).round()}%',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: secondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(99),
+                              child: SizedBox(
+                                height: 7,
+                                child: Stack(
+                                  children: [
+                                    Container(
+                                      color: secondary.withValues(alpha: 0.2),
+                                    ),
+                                    FractionallySizedBox(
+                                      widthFactor:
+                                          downloading ? progress : 1.0,
+                                      child: Container(
+                                        color: needsInstallPerm
+                                            ? LokalTheme.orange
+                                            : LokalTheme.green,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            if (needsInstallPerm) ...[
+                              const SizedBox(height: 8),
+                              Text(
+                                'Enable "Allow from this source" in Android Settings, then tap Install APK below.',
+                                style: TextStyle(
+                                    fontSize: 12, color: secondary),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                    if (downloadError != null) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        downloadError!,
+                        style: const TextStyle(
+                            fontSize: 12.5, color: LokalTheme.red),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    if (hasUpdate && update != null) ...[
+                      GlassButton.custom(
+                        onTap: downloading
+                            ? () {}
+                            : () async {
+                                if (downloadedApkPath != null) {
+                                  final st = await ReleaseUpdateService
+                                      .installLocalApk(downloadedApkPath!);
+                                  if (!sheetCtx.mounted) return;
+                                  setSheet(() {
+                                    needsInstallPerm =
+                                        st == 'permission_required';
+                                  });
+                                  return;
+                                }
+                                if (update.apkUrl == null) {
+                                  await launchUrl(update.url,
+                                      mode: LaunchMode.externalApplication);
+                                  return;
+                                }
+                                setSheet(() {
+                                  downloading = true;
+                                  progress = 0;
+                                  downloadError = null;
+                                  needsInstallPerm = false;
+                                });
+                                try {
+                                  final dl = await ReleaseUpdateService
+                                      .downloadAndInstallUpdate(
+                                    update,
+                                    onProgress: (pct, rec, tot) {
+                                      if (!sheetCtx.mounted) return;
+                                      setSheet(() {
+                                        progress = pct;
+                                        receivedBytes = rec;
+                                        totalBytes = tot;
+                                      });
+                                    },
+                                  );
+                                  if (!sheetCtx.mounted) return;
+                                  setSheet(() {
+                                    downloading = false;
+                                    downloadedApkPath = dl.filePath;
+                                    needsInstallPerm =
+                                        dl.status == 'permission_required';
+                                  });
+                                } catch (e) {
+                                  if (!sheetCtx.mounted) return;
+                                  setSheet(() {
+                                    downloading = false;
+                                    downloadError = e
+                                        .toString()
+                                        .replaceFirst('Exception: ', '')
+                                        .replaceFirst('HttpException: ', '');
+                                  });
+                                }
+                              },
+                        width: double.infinity,
+                        height: 50,
+                        shape: LokalTheme.btnShape,
+                        style: GlassButtonStyle.prominent,
+                        tintColor: needsInstallPerm
+                            ? LokalTheme.orange
+                            : LokalTheme.green,
+                        child: Text(
+                          downloading
+                              ? 'Downloading ${(progress * 100).round()}%…'
+                              : downloadedApkPath != null
+                                  ? (needsInstallPerm
+                                      ? 'Install Downloaded APK'
+                                      : 'Open Android Installer')
+                                  : 'Download & Install ${update.version}',
+                          style: const TextStyle(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w600,
+                            color: CupertinoColors.white,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Center(
+                        child: CupertinoButton(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 6),
+                          onPressed: () => launchUrl(
+                            update.url,
+                            mode: LaunchMode.externalApplication,
+                          ),
+                          child: Text(
+                            'View Release on GitHub',
+                            style:
+                                TextStyle(fontSize: 13, color: secondary),
+                          ),
+                        ),
+                      ),
+                    ] else if (!waiting)
+                      GlassButton.custom(
+                        onTap: () {
+                          setSheet(() {
+                            checkFuture =
+                                ReleaseUpdateService.checkManually();
+                          });
+                        },
+                        width: double.infinity,
+                        height: 48,
+                        shape: LokalTheme.btnShape,
+                        style: GlassButtonStyle.filled,
+                        tintColor: LokalTheme.blue,
+                        child: const Text(
+                          'Check Again',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: LokalTheme.blue,
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
+        );
+      },
+    ),
+  );
 }

@@ -55,7 +55,7 @@ bool isLaterStableVersion(String releaseTag, String currentVersion) {
 }
 
 class ReleaseUpdateService {
-  static const currentVersion = '1.2.0';
+  static const currentVersion = '1.2.2';
   static const fallbackVersion = currentVersion;
   static const isLiteEdition = true;
   static const MethodChannel _updaterChannel =
@@ -283,36 +283,96 @@ class ReleaseUpdateService {
       await outFile.delete();
     }
 
-    final client = HttpClient()
-      ..connectionTimeout = const Duration(seconds: 15)
-      ..userAgent = 'LOKAL Lite Android Updater';
-    try {
-      final req = await client.getUrl(downloadUri);
-      final res = await req.close();
-      if (res.statusCode < 200 || res.statusCode >= 300) {
-        throw HttpException('Download failed (HTTP ${res.statusCode}).');
-      }
+    const maxAttempts = 4;
+    Object? lastError;
 
-      final total = res.contentLength > 0 ? res.contentLength : info.apkSizeBytes;
-      var received = 0;
-      final sink = outFile.openWrite();
+    for (var attempt = 1; attempt <= maxAttempts; attempt++) {
+      final client = HttpClient()
+        ..connectionTimeout = const Duration(seconds: 20)
+        ..idleTimeout = const Duration(seconds: 30)
+        ..userAgent = 'LOKAL Lite Android Updater';
       try {
-        await for (final chunk in res) {
-          sink.add(chunk);
-          received += chunk.length;
-          final pct = total > 0 ? (received / total).clamp(0.0, 1.0) : 0.0;
-          onProgress(pct, received, total);
+        var existingBytes = await outFile.exists() ? await outFile.length() : 0;
+        final req = await client.getUrl(downloadUri);
+        req.headers.set(HttpHeaders.acceptHeader, 'application/octet-stream');
+        if (existingBytes > 0) {
+          req.headers.set(HttpHeaders.rangeHeader, 'bytes=$existingBytes-');
         }
-        await sink.flush();
+        final res = await req.close().timeout(const Duration(seconds: 25));
+
+        if (res.statusCode == HttpStatus.requestedRangeNotSatisfiable &&
+            info.apkSizeBytes > 0 &&
+            existingBytes >= info.apkSizeBytes) {
+          break;
+        }
+        if (res.statusCode != HttpStatus.ok &&
+            res.statusCode != HttpStatus.partialContent) {
+          throw HttpException('Server returned HTTP ${res.statusCode}.');
+        }
+
+        final isResume = res.statusCode == HttpStatus.partialContent && existingBytes > 0;
+        var received = isResume ? existingBytes : 0;
+        final total = isResume
+            ? (info.apkSizeBytes > 0
+                ? info.apkSizeBytes
+                : (res.contentLength > 0 ? existingBytes + res.contentLength : 0))
+            : (res.contentLength > 0 ? res.contentLength : info.apkSizeBytes);
+
+        final sink = outFile.openWrite(
+          mode: isResume ? FileMode.append : FileMode.write,
+        );
+        try {
+          await for (final chunk
+              in res.timeout(const Duration(seconds: 25))) {
+            sink.add(chunk);
+            received += chunk.length;
+            final pct = total > 0 ? (received / total).clamp(0.0, 1.0) : 0.0;
+            onProgress(pct, received, total);
+          }
+          await sink.flush();
+        } finally {
+          await sink.close();
+        }
+
+        if (total > 0 && received < total) {
+          throw HttpException(
+              'Download interrupted ($received / $total bytes).');
+        }
+
+        lastError = null;
+        break;
+      } on TimeoutException catch (e) {
+        lastError = e;
+      } on SocketException catch (e) {
+        lastError = e;
+      } on HandshakeException catch (e) {
+        lastError = e;
+      } on HttpException catch (e) {
+        lastError = e;
       } finally {
-        await sink.close();
+        client.close(force: true);
       }
 
-      final installStatus = await installLocalApk(outFile.path);
-      return ApkDownloadResult(status: installStatus, filePath: outFile.path);
-    } finally {
-      client.close(force: true);
+      if (attempt < maxAttempts) {
+        await Future<void>.delayed(Duration(milliseconds: 600 * attempt));
+      }
     }
+
+    if (lastError != null) {
+      if (lastError is TimeoutException) {
+        throw Exception('Download timed out. Check your connection and tap Retry.');
+      }
+      if (lastError is SocketException || lastError is HandshakeException) {
+        throw Exception('Network error while downloading. Check Wi-Fi/data and tap Retry.');
+      }
+      if (lastError is HttpException) {
+        throw Exception('Connection dropped during download. Tap Retry to resume.');
+      }
+      throw Exception('Download failed. Please tap Retry.');
+    }
+
+    final installStatus = await installLocalApk(outFile.path);
+    return ApkDownloadResult(status: installStatus, filePath: outFile.path);
   }
 
   static Future<String> installLocalApk(String filePath) async {
