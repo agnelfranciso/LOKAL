@@ -147,7 +147,7 @@ Future<void> showGameDetailSheet({
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 760),
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 32),
+                  padding: const EdgeInsets.fromLTRB(20, 22, 20, 32),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [

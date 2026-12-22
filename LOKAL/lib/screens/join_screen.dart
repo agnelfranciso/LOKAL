@@ -4,6 +4,7 @@ import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import '../models/app_prefs.dart';
 import '../models/game_catalog.dart';
 import '../models/player.dart';
+import '../services/deep_link_service.dart';
 import '../services/lan_client.dart';
 import '../services/lan_protocol.dart';
 import '../services/lan_session.dart';
@@ -47,11 +48,22 @@ class _JoinScreenState extends State<JoinScreen> {
   @override
   void initState() {
     super.initState();
+    _scanner.localDeviceId = widget.prefs.deviceId;
     _codeFocusNode.addListener(_onCodeFocusChanged);
+    DeepLinkService.instance.pendingRoomCode.addListener(_applyPendingRoomCode);
+    _applyPendingRoomCode();
     _scanner.onRoomsUpdated = (rooms) {
       if (mounted) setState(() => _publicRooms = rooms);
     };
     _refreshNetworkAndScan();
+  }
+
+  void _applyPendingRoomCode() {
+    final code = DeepLinkService.instance.pendingRoomCode.value;
+    if (code == null || code.isEmpty) return;
+    _codeCtrl.text = code;
+    DeepLinkService.instance.clearPendingRoom();
+    if (mounted) setState(() {});
   }
 
   void _onCodeFocusChanged() {
@@ -97,6 +109,7 @@ class _JoinScreenState extends State<JoinScreen> {
 
   @override
   void dispose() {
+    DeepLinkService.instance.pendingRoomCode.removeListener(_applyPendingRoomCode);
     _scanner.stopDiscovery();
     _codeFocusNode.removeListener(_onCodeFocusChanged);
     _codeFocusNode.dispose();
@@ -130,7 +143,7 @@ class _JoinScreenState extends State<JoinScreen> {
       setState(() {
         _joining = false;
         _statusError =
-            'No public room found for "$code". Private rooms are not discoverable; use Host IP below with this code.';
+            'No room found for "$code". The host may have closed the room, or it may be a Private room (use Host IP below if it’s private).';
       });
       return;
     }
@@ -165,7 +178,8 @@ class _JoinScreenState extends State<JoinScreen> {
     if (roomInfo == null) {
       setState(() {
         _joining = false;
-        _statusError = 'Could not reach host at $rawIp.';
+        _statusError =
+            'No open LOKAL room found at $rawIp. Make sure the host’s lobby is still open and you are on the same Wi-Fi.';
       });
       return;
     }
@@ -173,6 +187,26 @@ class _JoinScreenState extends State<JoinScreen> {
   }
 
   Future<void> _connectToRoom(RoomAnnouncement room) async {
+    final game = GameCatalog.maybeById(room.gameId);
+    if (game == null) {
+      setState(() => _joining = false);
+      await showGlassConfirmationDialog(
+        context: context,
+        title: 'Unsupported Game',
+        message:
+            'UH OH! Your device doesn\'t support this game, either update your application or install the game the other user has!',
+        showCancelButton: false,
+        actions: [
+          GlassConfirmationDialogAction(
+            label: 'OK',
+            isPrimary: true,
+            onPressed: () {},
+          ),
+        ],
+      );
+      return;
+    }
+
     setState(() {
       _joining = true;
       _statusError = null;
@@ -187,7 +221,6 @@ class _JoinScreenState extends State<JoinScreen> {
       if (!mounted) return;
       setState(() => _joining = false);
 
-      final game = GameCatalog.byId(room.gameId);
       await Navigator.of(context, rootNavigator: true).push(
         CupertinoPageRoute(
           builder: (_) => LanLobbyScreen(
@@ -200,9 +233,31 @@ class _JoinScreenState extends State<JoinScreen> {
       );
     } catch (e) {
       if (!mounted) return;
+      final msg = e
+          .toString()
+          .replaceFirst('Exception: ', '')
+          .replaceFirst('Bad state: ', '');
+      if (msg.contains('already started') || msg.contains('IN_PROGRESS')) {
+        setState(() => _joining = false);
+        await showGlassConfirmationDialog(
+          context: context,
+          title: 'Game Already Started',
+          message:
+              'This round is already in progress. You can join the room as soon as the host starts the next round!',
+          showCancelButton: false,
+          actions: [
+            GlassConfirmationDialogAction(
+              label: 'OK',
+              isPrimary: true,
+              onPressed: () {},
+            ),
+          ],
+        );
+        return;
+      }
       setState(() {
         _joining = false;
-        _statusError = 'Failed to join room: $e';
+        _statusError = msg;
       });
     }
   }

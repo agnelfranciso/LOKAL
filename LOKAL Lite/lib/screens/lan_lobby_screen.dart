@@ -4,6 +4,7 @@ import '../widgets/lite_glass_compat.dart';
 import '../games/game_launcher.dart';
 import '../models/app_prefs.dart';
 import '../models/game_catalog.dart';
+import '../services/deep_link_service.dart';
 import '../services/lan_session.dart';
 import '../theme/lokal_theme.dart';
 import '../widgets/lokal_widgets.dart';
@@ -28,6 +29,7 @@ class LanLobbyScreen extends StatefulWidget {
 
 class _LanLobbyScreenState extends State<LanLobbyScreen> {
   bool _launchedGame = false;
+  bool _copiedLink = false;
   int _impostorMode = 0; // 0: Classic, 1: Sus, 2: Timer
   int _rounds = 5;
 
@@ -37,6 +39,9 @@ class _LanLobbyScreenState extends State<LanLobbyScreen> {
     widget.lanSession.addListener(_onSessionChange);
     widget.lanSession.onGameStarted = _handleGameStarted;
     widget.lanSession.onRoomEnded = _handleRoomEnded;
+    if (widget.lanSession.inGame) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _handleGameStarted());
+    }
   }
 
   @override
@@ -244,6 +249,95 @@ class _LanLobbyScreenState extends State<LanLobbyScreen> {
                               'Tap code to copy · Host IP: ${s.hostIp}:${s.wsPort}',
                               style: TextStyle(fontSize: 12, color: secondary),
                             ),
+                            if (s.roomCode.length == 4) ...[
+                              const SizedBox(height: 12),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  CupertinoButton(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 14, vertical: 8),
+                                    color: (_copiedLink
+                                            ? LokalTheme.green
+                                            : primary)
+                                        .withValues(alpha: 0.1),
+                                    borderRadius: BorderRadius.circular(99),
+                                    onPressed: () {
+                                      final shareUrl =
+                                          'https://lokal-party.vercel.app/room=${s.roomCode}';
+                                      Clipboard.setData(
+                                          ClipboardData(text: shareUrl));
+                                      HapticFeedback.selectionClick();
+                                      setState(() => _copiedLink = true);
+                                      Future.delayed(const Duration(seconds: 2),
+                                          () {
+                                        if (mounted) {
+                                          setState(() => _copiedLink = false);
+                                        }
+                                      });
+                                    },
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          _copiedLink
+                                              ? CupertinoIcons
+                                                  .check_mark_circled_solid
+                                              : CupertinoIcons.doc_on_doc,
+                                          size: 15,
+                                          color: _copiedLink
+                                              ? LokalTheme.green
+                                              : primary,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          _copiedLink ? 'Copied' : 'Copy Link',
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            color: _copiedLink
+                                                ? LokalTheme.green
+                                                : primary,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  CupertinoButton(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 16, vertical: 8),
+                                    color: LokalTheme.blue
+                                        .withValues(alpha: 0.18),
+                                    borderRadius: BorderRadius.circular(99),
+                                    onPressed: () {
+                                      HapticFeedback.selectionClick();
+                                      DeepLinkService.instance
+                                          .shareRoomInvite(s.roomCode);
+                                    },
+                                    child: const Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          CupertinoIcons.share,
+                                          size: 15,
+                                          color: LokalTheme.blue,
+                                        ),
+                                        SizedBox(width: 6),
+                                        Text(
+                                          'Share',
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w700,
+                                            color: LokalTheme.blue,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
                             if (isHost) ...[
                               const SizedBox(height: 14),
                               Row(
@@ -339,7 +433,40 @@ class _LanLobbyScreenState extends State<LanLobbyScreen> {
                                   ? CupertinoButton(
                                       padding: EdgeInsets.zero,
                                       minimumSize: const Size(28, 28),
-                                      onPressed: () => s.kickPlayer(p.id),
+                                      onPressed: () {
+                                        showCupertinoModalPopup<void>(
+                                          context: context,
+                                          builder: (sheetCtx) =>
+                                              CupertinoActionSheet(
+                                            title: Text('Manage ${p.name}'),
+                                            message: const Text(
+                                                'Remove lets them rejoin; Ban hides this room from them until you unban.'),
+                                            actions: [
+                                              CupertinoActionSheetAction(
+                                                onPressed: () {
+                                                  Navigator.of(sheetCtx).pop();
+                                                  s.kickPlayer(p.id, ban: false);
+                                                },
+                                                child: const Text('Remove'),
+                                              ),
+                                              CupertinoActionSheetAction(
+                                                isDestructiveAction: true,
+                                                onPressed: () {
+                                                  Navigator.of(sheetCtx).pop();
+                                                  s.kickPlayer(p.id, ban: true);
+                                                },
+                                                child: const Text('Ban'),
+                                              ),
+                                            ],
+                                            cancelButton:
+                                                CupertinoActionSheetAction(
+                                              onPressed: () =>
+                                                  Navigator.of(sheetCtx).pop(),
+                                              child: const Text('Cancel'),
+                                            ),
+                                          ),
+                                        );
+                                      },
                                       child: const Icon(
                                         CupertinoIcons.minus_circle_fill,
                                         size: 20,
@@ -350,6 +477,58 @@ class _LanLobbyScreenState extends State<LanLobbyScreen> {
                             ),
                         ],
                       ),
+
+                      if (isHost && s.bannedPlayers.isNotEmpty) ...[
+                        const SizedBox(height: 18),
+                        Text(
+                          'BANNED PLAYERS (${s.bannedPlayers.length})',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.7,
+                            color: secondary,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        GlassGroupedSection(
+                          surfaceStyle: GlassSurfaceStyle.solid,
+                          margin: EdgeInsets.zero,
+                          children: [
+                            for (final b in s.bannedPlayers)
+                              GlassListTile(
+                                title: Text(
+                                  b['name'] ?? 'Player',
+                                  style: TextStyle(
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: primary,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  'Cannot discover or join this room',
+                                  style: TextStyle(
+                                      fontSize: 12, color: secondary),
+                                ),
+                                trailing: CupertinoButton(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 4),
+                                  color: LokalTheme.blue.withValues(alpha: 0.16),
+                                  borderRadius: BorderRadius.circular(99),
+                                  onPressed: () =>
+                                      s.unbanPlayer(b['id'] ?? ''),
+                                  child: const Text(
+                                    'Unban',
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: LokalTheme.blue,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
 
                       if (isHost && widget.game.id == 'impostor') ...[
                         const SizedBox(height: 20),

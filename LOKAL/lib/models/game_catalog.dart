@@ -176,22 +176,6 @@ class GameCatalog {
         'Share your facts aloud, interrogate everyone, and vote out who made theirs up!',
       ],
     ),
-    GameInfo(
-      id: 'timer_impostor',
-      title: 'Timer Impostor',
-      tagline: 'Beat the 60-second clock to catch the Impostor!',
-      category: GameCategory.deduction,
-      mode: PlayModeSupport.both,
-      minPlayers: 3,
-      maxPlayers: 16,
-      durationMins: 6,
-      icon: CupertinoIcons.timer_fill,
-      accent: Color(0xFFFF375F),
-      rules: [
-        'Same hidden word deduction as Impostor, but with an intense 60-second countdown timer.',
-        'Give rapid one-word clues and vote before time runs out — if the timer hits zero, the Impostor wins!',
-      ],
-    ),
 
     // ==================== PARTY & GROUP (11) ====================
     GameInfo(
@@ -521,6 +505,57 @@ class GameCatalog {
         'When 5 seconds pass with no new bid, the highest bidder wins the item!',
       ],
     ),
+    GameInfo(
+      id: 'doodle_rush',
+      title: 'Doodle Rush',
+      tagline: 'Draw live on LAN while friends race to guess the word!',
+      category: GameCategory.party,
+      mode: PlayModeSupport.lanOnly,
+      minPlayers: 2,
+      maxPlayers: 12,
+      durationMins: 12,
+      icon: CupertinoIcons.paintbrush_fill,
+      accent: Color(0xFFFF9500),
+      rules: [
+        'Each round, the Artist picks 1 of 3 secret words and draws it live for 80 seconds.',
+        'Guessers see masked letters (_ _ _) with automatic letter hints at 45s and 20s.',
+        'Faster correct guesses earn more points (plus Close! hints); the Artist scores for each player who guesses!',
+      ],
+    ),
+    GameInfo(
+      id: 'sketch_chain',
+      title: 'Sketch Chain',
+      tagline: 'Write a wild sentence, draw it, guess it — watch the chain derail!',
+      category: GameCategory.party,
+      mode: PlayModeSupport.lanOnly,
+      minPlayers: 3,
+      maxPlayers: 12,
+      durationMins: 12,
+      icon: CupertinoIcons.scribble,
+      accent: Color(0xFFFF2D55),
+      rules: [
+        'Every player starts a secret chain by writing a bizarre sentence.',
+        'Chains rotate around the room: alternate between drawing the previous sentence (50s) and guessing the previous drawing (30s).',
+        'At the end, step through every chain to see how each original sentence mutated!',
+      ],
+    ),
+    GameInfo(
+      id: 'cut_and_continue',
+      title: 'Cut & Continue',
+      tagline: 'Sentences get cut off mid-thought — add your twist and see what it becomes!',
+      category: GameCategory.party,
+      mode: PlayModeSupport.lanOnly,
+      minPlayers: 3,
+      maxPlayers: 14,
+      durationMins: 10,
+      icon: CupertinoIcons.scissors,
+      accent: Color(0xFF32ADE6),
+      rules: [
+        'Everyone writes an opening sentence on their phone.',
+        'Each round, the app cuts off the sentence at a natural cliffhanger and passes only the tail snippet to the next player to continue.',
+        'At the end, see who wrote each piece and how every sentence transformed from start to finish!',
+      ],
+    ),
 
     // ==================== GAME NIGHT CLASSICS (10) ====================
     GameInfo(
@@ -791,6 +826,40 @@ class GameCatalog {
         'Every unique answer only you wrote scores +2 points!',
       ],
     ),
+    GameInfo(
+      id: 'onu',
+      title: 'Clash!',
+      tagline: 'LAN card shedding — match colors, Skip, Reverse, +2 & Wild +4!',
+      category: GameCategory.classics,
+      mode: PlayModeSupport.lanOnly,
+      minPlayers: 2,
+      maxPlayers: 10,
+      durationMins: 12,
+      icon: CupertinoIcons.rectangle_stack_fill,
+      accent: Color(0xFFFF3B30),
+      rules: [
+        'Each player is dealt 7 secret cards over LAN; match the top card by color, number, or symbol.',
+        'Action cards: Skip, Reverse (acts as Skip in 2-player), Draw Two (+2), Wild, and Wild Draw Four (+4).',
+        'Call Clash! when down to 1–2 cards — if another player catches you at 1 card first, draw +2 penalty cards!',
+      ],
+    ),
+    GameInfo(
+      id: 'street_deal',
+      title: 'Street Deal',
+      tagline: 'Collect 3 complete city districts, charge rent & steal sets!',
+      category: GameCategory.classics,
+      mode: PlayModeSupport.lanOnly,
+      minPlayers: 2,
+      maxPlayers: 5,
+      durationMins: 15,
+      icon: CupertinoIcons.building_2_fill,
+      accent: Color(0xFF30D158),
+      rules: [
+        'Draw 2 cards (5 if empty) and play up to 3 cards per turn: Bank Cash/Actions, place Properties, or play Action cards.',
+        'Charge rent, steal properties (Sneak Grab), swap (Swap Deal), or steal a complete set (Hostile Takeover).',
+        'Defend with Block! out of turn, and be first to complete 3 different property districts to win!',
+      ],
+    ),
 
     // ==================== DATE NIGHT & TALK (5) ====================
     GameInfo(
@@ -880,6 +949,13 @@ class GameCatalog {
   static GameInfo byId(String id) =>
       all.firstWhere((g) => g.id == id, orElse: () => all.first);
 
+  static GameInfo? maybeById(String id) {
+    for (final g in all) {
+      if (g.id == id) return g;
+    }
+    return null;
+  }
+
   static List<GameInfo> byCategory(GameCategory cat) =>
       all.where((g) => g.category == cat).toList();
 
@@ -902,6 +978,11 @@ class GameCatalog {
     'know_your_friend': 'ranking order guess friend',
     'who_wrote_that': 'anonymous author guess quote',
     'unique_answers': 'scattergories letter category',
+    'onu': 'clash uno card deck draw four wild skip reverse',
+    'doodle_rush': 'skribbl pictionary draw guess sketch artist',
+    'sketch_chain': 'gartic phone telephone pictionary draw guess chain',
+    'cut_and_continue': 'sentence relay story cutoff cliffhanger continue write',
+    'street_deal': 'monopoly deal property rent steal takeover bank',
     'twit': 'trivia number estimate closest',
     'charades': 'act mime shutter',
     'activity': 'act describe clue shutter',

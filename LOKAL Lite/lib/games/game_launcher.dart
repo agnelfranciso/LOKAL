@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter/cupertino.dart';
+import 'package:sensors_plus/sensors_plus.dart';
 import '../widgets/lite_glass_compat.dart';
 import '../models/app_prefs.dart';
 import '../models/game_catalog.dart';
@@ -12,7 +14,9 @@ import 'classics/fake_story_game.dart';
 import 'classics/fast_money_game.dart';
 import 'classics/go_big_game.dart';
 import 'classics/mirror_mirror_game.dart';
+import 'classics/onu_game.dart';
 import 'classics/steady_hands_game.dart';
+import 'classics/street_deal_game.dart';
 import 'classics/tabuu_game.dart';
 import 'classics/ten_tangle_game.dart';
 import 'classics/tilt_it_game.dart';
@@ -27,6 +31,8 @@ import 'deduction/murder_game.dart';
 import 'deduction/spy_game.dart';
 import 'deduction/werewolf_game.dart';
 import 'party/chosen_one_game.dart';
+import 'party/cut_and_continue_game.dart';
+import 'party/doodle_rush_game.dart';
 import 'party/hot_bomb_game.dart';
 import 'party/how_long_can_you_go_game.dart';
 import 'party/know_your_friend_game.dart';
@@ -37,18 +43,51 @@ import 'party/party_mode_game.dart';
 import 'party/prompt_deck_games.dart';
 import 'party/reverse_singing_game.dart';
 import 'party/secret_suitcase_game.dart';
+import 'party/sketch_chain_game.dart';
 import 'party/touchdown_game.dart';
 import 'party/twenty_challenge_game.dart';
 import 'party/who_wrote_that_game.dart';
 
 class GameLauncher {
-  static void launchPassAndPlay({
+  static Future<bool> _hasAccelerometer() async {
+    try {
+      await accelerometerEventStream()
+          .first
+          .timeout(const Duration(milliseconds: 800));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> launchPassAndPlay({
     required BuildContext context,
     required GameInfo game,
     required List<Player> players,
     required UserPrefs prefs,
     required ValueChanged<UserPrefs> onUpdatePrefs,
-  }) {
+  }) async {
+    if (game.id == 'tilt_it' || game.id == 'steady_hands') {
+      final supported = await _hasAccelerometer();
+      if (!context.mounted) return;
+      if (!supported) {
+        await showGlassConfirmationDialog(
+          context: context,
+          title: 'Sensor Not Supported',
+          message:
+              '${game.title} requires an accelerometer motion sensor, which is unavailable on this device. This game is not playable here.',
+          showCancelButton: false,
+          actions: [
+            GlassConfirmationDialogAction(
+              label: 'OK',
+              isPrimary: true,
+              onPressed: () {},
+            ),
+          ],
+        );
+        return;
+      }
+    }
     Navigator.of(context, rootNavigator: true).push(
       CupertinoPageRoute(
         builder: (_) => _buildScreen(
@@ -117,12 +156,6 @@ class GameLauncher {
       // Social Deduction
       'impostor' => ImpostorGameScreen(
           game: game, players: players, prefs: prefs, lanSession: lanSession),
-      'timer_impostor' => ImpostorGameScreen(
-          game: game,
-          players: players,
-          prefs: prefs,
-          lanSession: lanSession,
-          forceTimerMode: true),
       'werewolf' => WerewolfGameScreen(
           game: game, players: players, prefs: prefs, lanSession: lanSession),
       'spy' => SpyGameScreen(
@@ -162,6 +195,12 @@ class GameLauncher {
           game: game, players: players, prefs: prefs, lanSession: lanSession!),
       'how_long_can_you_go' => HowLongCanYouGoGameScreen(
           game: game, players: players, prefs: prefs, lanSession: lanSession!),
+      'doodle_rush' => DoodleRushGameScreen(
+          game: game, players: players, prefs: prefs, lanSession: lanSession!),
+      'sketch_chain' => SketchChainGameScreen(
+          game: game, players: players, prefs: prefs, lanSession: lanSession!),
+      'cut_and_continue' => CutAndContinueGameScreen(
+          game: game, players: players, prefs: prefs, lanSession: lanSession!),
 
       // Game Night Classics
       'tilt_it' => TiltItGameScreen(game: game, players: players, prefs: prefs),
@@ -183,6 +222,10 @@ class GameLauncher {
           game: game, players: players, prefs: prefs, lanSession: lanSession),
       'mirror_mirror' =>
         MirrorMirrorGameScreen(game: game, players: players, prefs: prefs),
+      'onu' => OnuGameScreen(
+          game: game, players: players, prefs: prefs, lanSession: lanSession!),
+      'street_deal' => StreetDealGameScreen(
+          game: game, players: players, prefs: prefs, lanSession: lanSession!),
       'dont_say_same' => DontSaySameGameScreen(
           game: game, players: players, prefs: prefs, lanSession: lanSession),
       'tabuu' => TabuuGameScreen(game: game, players: players, prefs: prefs),

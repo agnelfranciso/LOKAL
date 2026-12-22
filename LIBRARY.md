@@ -1,10 +1,10 @@
-# LOKAL Game Library (47 Games)
+# LOKAL Game Library (51 Games)
 
-Complete guide to all **47 built-in games** in LOKAL (`LOKAL/` and `LOKAL Lite/`).
+Complete guide to all **51 built-in games** in LOKAL (`LOKAL/` and `LOKAL Lite/`).
 
 ---
 
-## Social Deduction (7)
+## Social Deduction (6)
 
 Secret roles, bluffing, hidden spies, and group votes.
 
@@ -60,16 +60,9 @@ Secret roles, bluffing, hidden spies, and group votes.
   - The Impostor only receives a topic and must invent a convincing fake fact about it!
   - Share your facts aloud, interrogate everyone, and vote out who made theirs up!
 
-### Timer Impostor (`timer_impostor`)
-- **Mode:** 1 Phone / LAN · **Players:** 3-16 players · **Duration:** ~6 min
-- **Summary:** Beat the 60-second clock to catch the Impostor!
-- **How to play:**
-  - Same hidden word deduction as Impostor, but with an intense 60-second countdown timer.
-  - Give rapid one-word clues and vote before time runs out — if the timer hits zero, the Impostor wins!
-
 ---
 
-## Party & Group (20)
+## Party & Group (23)
 
 Fast-paced group challenges, hot seats, auctions, and icebreakers.
 
@@ -159,6 +152,8 @@ Fast-paced group challenges, hot seats, auctions, and icebreakers.
 - **Summary:** Crack the hidden rule of what fits inside the suitcase!
 - **How to play:**
   - One Keeper sees a secret pattern rule (like double letters or things that are red) and gives one starter item that fits.
+  - Players take turns asking "Does [item] fit in my suitcase?" while the Keeper answers Yes or No.
+  - First player to crack the hidden pattern wins the round!
 
 ### Reverse Singing (`reverse_singing`)
 - **Mode:** One Phone · **Players:** 2-12 players · **Duration:** ~10 min
@@ -230,7 +225,7 @@ Fast-paced group challenges, hot seats, auctions, and icebreakers.
 
 ---
 
-## Game Night Classics (16)
+## Game Night Classics (18)
 
 Charades, forehead tilt, trivia, word limits, and steady-hand tests.
 
@@ -355,6 +350,46 @@ Charades, forehead tilt, trivia, word limits, and steady-hand tests.
   - Everyone sees the same category + starting letter and races the 30–60s timer.
   - Duplicates (ignoring case & plurals, plus host near-match toggles) score 0.
   - Every unique answer only you wrote scores +2 points!
+
+### Clash! (`onu`)
+- **Mode:** LAN Multi-Device Only · **Players:** 2-10 players · **Duration:** ~12 min
+- **Summary:** LAN card shedding — match colors, Skip, Reverse, +2 & Wild +4!
+- **How to play:**
+  - Each player is dealt 7 secret cards over encrypted LAN from a full 108-card deck.
+  - Match the top card by color, number, or symbol, or play Wild / Wild +4 to pick the active color.
+  - Call **Clash!** when down to 1–2 cards — if another player catches you at 1 card first, you draw +2 penalty cards!
+
+### Street Deal (`street_deal`)
+- **Mode:** LAN Multi-Device Only · **Players:** 2-5 players · **Duration:** ~15 min
+- **Summary:** Collect 3 complete city districts, charge rent & steal sets!
+- **How to play:**
+  - Draw 2 cards (or 5 if your hand is empty) and play up to 3 cards per turn: bank Cash/Action cards, place Properties/Wilds, or play Action cards.
+  - Charge rent on your districts (with Double Rent, Cottages, and Manors), steal incomplete properties (*Sneak Grab*), swap (*Swap Deal*), or steal a full set (*Hostile Takeover*).
+  - Defend out-of-turn with **Block!** (including counter-chains) and be first to complete 3 different districts to win!
+
+### Doodle Rush (`doodle_rush`)
+- **Mode:** LAN Multi-Device Only · **Players:** 2-12 players · **Duration:** ~12 min
+- **Summary:** Draw live on LAN while friends race to guess the word!
+- **How to play:**
+  - Each round, the Artist picks 1 of 3 secret words and draws live for 80 seconds with color brushes, undo, and clear.
+  - Guessers see masked underscores (`_ _ _`) with automatic letter hints revealed at 45s and 20s, plus `Close!` feedback.
+  - Faster guesses score higher points, and the Artist earns points for every player who guesses correctly!
+
+### Sketch Chain (`sketch_chain`)
+- **Mode:** LAN Multi-Device Only · **Players:** 3-12 players · **Duration:** ~12 min
+- **Summary:** Write a wild sentence, draw it, guess it — watch the chain derail!
+- **How to play:**
+  - Every player starts a secret chain by writing a bizarre sentence (40s).
+  - Chains rotate around the room, alternating between drawing the previous sentence (50s) and guessing the previous drawing (30s).
+  - At the end, step through every chain to see how each original sentence mutated!
+
+### Cut & Continue (`cut_and_continue`)
+- **Mode:** LAN Multi-Device Only · **Players:** 3-14 players · **Duration:** ~10 min
+- **Summary:** Sentences get cut off mid-thought — add your twist and see what it becomes!
+- **How to play:**
+  - Everyone writes an opening sentence on their phone (35s).
+  - Each turn, the app cuts off the sentence at a natural cliffhanger and passes only the tail snippet (`…`) to the next player to continue (30s).
+  - At the end, see who wrote each piece and how every sentence transformed from start to finish!
 
 ---
 

@@ -22,6 +22,7 @@ class LanSession extends ChangeNotifier {
   int wsPort = LanProtocol.defaultWsPort;
 
   List<Player> players = [];
+  List<Map<String, String>> bannedPlayers = [];
   Map<String, dynamic> gameSettings = {};
   Map<String, dynamic> publicState = {};
   Map<String, dynamic> privateState = {};
@@ -60,6 +61,7 @@ class LanSession extends ChangeNotifier {
     h.onPlayersChanged = () {
       if (!identical(host, h)) return;
       players = h.players;
+      bannedPlayers = h.bannedPlayers;
       hostPlayerId = h.hostPlayerId;
       roomCode = h.code;
       notifyListeners();
@@ -97,13 +99,25 @@ class LanSession extends ChangeNotifier {
     notifyListeners();
   }
 
-  void kickPlayer(String playerId) {
+  void kickPlayer(String playerId, {bool ban = false}) {
     if (!isHost) return;
     if (isServer && host != null) {
-      host!.kickPlayer(playerId);
+      host!.kickPlayer(playerId, ban: ban);
       players = host!.players;
+      bannedPlayers = host!.bannedPlayers;
     } else {
-      client?.sendAction('host_kick', {'playerId': playerId});
+      client?.sendAction('host_kick', {'playerId': playerId, 'ban': ban});
+    }
+    notifyListeners();
+  }
+
+  void unbanPlayer(String playerId) {
+    if (!isHost) return;
+    if (isServer && host != null) {
+      host!.unbanPlayer(playerId);
+      bannedPlayers = host!.bannedPlayers;
+    } else {
+      client?.sendAction('host_unban', {'playerId': playerId});
     }
     notifyListeners();
   }
@@ -217,6 +231,14 @@ class LanSession extends ChangeNotifier {
         playerName: me.name,
         colorIndex: me.colorIndex,
       );
+    } on StateError catch (e) {
+      await c.disconnect(sendLeave: false);
+      _resetState(null);
+      throw Exception(e.message);
+    } on FormatException catch (e) {
+      await c.disconnect(sendLeave: false);
+      _resetState(null);
+      throw Exception(e.message);
     } catch (_) {
       await c.disconnect(sendLeave: false);
       _resetState(null);
@@ -254,6 +276,16 @@ class LanSession extends ChangeNotifier {
         isPublic = msg['isPublic'] == true;
         inGame = msg['inGame'] == true;
         _updatePlayersFromJson(msg['players']);
+        final rawBanned = msg['bannedPlayers'];
+        if (rawBanned is List) {
+          bannedPlayers = rawBanned
+              .whereType<Map>()
+              .map((m) => {
+                    'id': m['id']?.toString() ?? '',
+                    'name': m['name']?.toString() ?? 'Player',
+                  })
+              .toList();
+        }
         notifyListeners();
         break;
       case 'game_start':
@@ -339,8 +371,16 @@ class LanSession extends ChangeNotifier {
         roomCode = host?.code ?? roomCode;
         break;
       case 'host_kick':
-        host?.kickPlayer(payload['playerId']?.toString() ?? '');
+        host?.kickPlayer(
+          payload['playerId']?.toString() ?? '',
+          ban: payload['ban'] == true,
+        );
         players = host?.players ?? players;
+        bannedPlayers = host?.bannedPlayers ?? bannedPlayers;
+        break;
+      case 'host_unban':
+        host?.unbanPlayer(payload['playerId']?.toString() ?? '');
+        bannedPlayers = host?.bannedPlayers ?? bannedPlayers;
         break;
       case 'host_start':
         gameSettings =
@@ -406,6 +446,7 @@ class LanSession extends ChangeNotifier {
     hostPlayerId = '';
     inGame = false;
     players = [];
+    bannedPlayers = [];
     gameSettings = {};
     publicState = {};
     privateState = {};

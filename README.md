@@ -14,7 +14,7 @@ Zero internet required · Zero ads · Zero accounts · Open source
 [![Built with Flutter](https://img.shields.io/badge/Flutter-3.x-02569B?style=flat-square&logo=flutter&logoColor=white)](https://flutter.dev)
 [![Website](https://img.shields.io/badge/Website-lokal--party.vercel.app-FF375F?style=flat-square)](https://lokal-party.vercel.app)
 
-[Website](https://lokal-party.vercel.app) · [Game Library (`LIBRARY.md`)](LIBRARY.md) · [Download APKs](https://github.com/agnelfranciso/LOKAL/releases) · [Custom Word Packs (`CUSTOM.md`)](CUSTOM.md) · [Report a Bug](https://github.com/agnelfranciso/LOKAL/issues/new/choose)
+[Website](https://lokal-party.vercel.app) · [Game Library (`LIBRARY.md`)](LIBRARY.md) · [Download APKs](https://github.com/agnelfranciso/LOKAL/releases) · [Custom Word Packs](https://lokal-party.vercel.app/custom) · [Report a Bug](https://github.com/agnelfranciso/LOKAL/issues/new/choose)
 
 </div>
 
@@ -22,7 +22,7 @@ Zero internet required · Zero ads · Zero accounts · Open source
 
 ## Why LOKAL?
 
-LOKAL brings 47 social deduction, party, classic, and date-night games together in one fast offline Android app. Play **Pass & Play** on a single phone, or host an **AES-GCM encrypted LAN room** over local Wi-Fi or a mobile hotspot using a 4-character room code.
+LOKAL brings 51 social deduction, party, classic, and date-night games together in one fast offline Android app. Play **Pass & Play** on a single phone, or host an **AES-GCM encrypted LAN room** over local Wi-Fi or a mobile hotspot using a 4-character room code.
 
 > *"Software that deserves to be free, free!"* — Agnel Francis
 
@@ -30,7 +30,7 @@ LOKAL brings 47 social deduction, party, classic, and date-night games together 
 
 ## Highlights
 
-- **47 Built-In Games:** Social deduction, audio challenges, motion-sensor tests, trivia, auctions, and classics—all unlocked out of the box.
+- **51 Built-In Games:** Social deduction, audio challenges, motion-sensor tests, trivia, auctions, and classics—all unlocked out of the box.
 - **One Phone or Multi-Device LAN:** Pass one phone around, or connect nearby phones with a 4-character room code (or Host IP fallback when hotspots block UDP broadcasts).
 - **Encrypted Local State:** Every LAN room derives a per-session AES-GCM key and isolates each player's `privateState` so nobody sees anyone else's secret role.
 - **Swipe-Up Privacy Shutter:** Spring-loaded card shutter lets players peek at secret words and snaps shut the moment they let go.
@@ -47,18 +47,26 @@ LOKAL brings 47 social deduction, party, classic, and date-night games together 
 | **Offline LAN Cross-Play** | Yes (Host & Join with Lite) | Yes (Host & Join with Main) |
 | **UI Style** | Liquid Glass shaders & adaptive motion | Pure Cupertino UI (zero heavy shaders) |
 | **Best For** | Modern Android phones & tablets | Older or budget Android devices |
-| **Package ID** | `app.lokal.lokal` | `app.lokal.lokal.lite` |
+| **Package ID** | `com.agnelfrancis.lokal` | `com.agnelfrancis.lokal.lite` |
 
 ---
 
-## Game Library (47 Games)
+## Screenshots
+
+| Game Library (47 Games) | Swipe-Up Privacy Shutter | Player Tag & Colors |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/home.jpg" alt="LOKAL Home Screen" width="240" /> | <img src="docs/screenshots/shutter.jpg" alt="Swipe-Up Privacy Shutter" width="240" /> | <img src="docs/screenshots/onboarding.jpg" alt="Player Setup" width="240" /> |
+
+---
+
+## Game Library (51 Games)
 
 | Category | Games Included |
 |---|---|
-| **Social Deduction (6)** | *Impostor* (Classic, Sus Mode & Timer), *Werewolf* (Werewolf & Mafia), *Spy*, *Murder*, *Fake It*, *Fact Impostor* |
-| **Party & Group (17)** | *Hot Bomb*, *Hot Bomb Duel* (split-screen), *Truth or Dare*, *Never Have I Ever*, *Who's Most Likely*, *Would You Rather*, *Letterburg*, *$20 Challenge*, *Share or Shot*, *Touchdown*, *Secret Suitcase*, *Reverse Singing*, *The Chosen One*, *On A Scale*, *Party Mode*, *Majority Rules*, *Know Your Friend*, *Who Wrote That*, *How Long Can You Go*, *Torment of Choice* |
-| **Game Night Classics (19)** | *Tilt It* (forehead tilt), *Charades*, *Activity*, *Tabuu*, *Twit*, *Don't Say The Same*, *Unique Answers*, *Steady Hands* (motion sensor), *Who Am I?*, *Wrong Answers Only*, *Ten Tangle*, *Comedy God*, *Fast Money*, *Go Big*, *Fake Story*, *Mirror Mirror* |
-| **Date Night & Talk (5)** | *Qupid*, *Questions for Love*, *A or B*, *Discussion Starter* *(hidden from default menu; respects Family Safe Mode)* |
+| **Social Deduction (6)** | *Impostor* (Classic, Sus & Timer Modes), *Werewolf* (Werewolf & Mafia), *Spy*, *Murder*, *Fake It*, *Fact Impostor* |
+| **Party & Group (23)** | *Hot Bomb*, *Hot Bomb Duel* (split-screen), *Truth or Dare*, *Never Have I Ever*, *Who's Most Likely*, *Would You Rather*, *Letterburg*, *$20 Challenge*, *Share or Shot*, *Touchdown*, *Secret Suitcase*, *Reverse Singing*, *The Chosen One*, *On A Scale*, *Party Mode*, *Torment of Choice*, *Majority Rules*, *Know Your Friend*, *Who Wrote That*, *How Long Can You Go*, *Doodle Rush* (LAN draw & guess), *Sketch Chain* (LAN telephone pictionary), *Cut & Continue* (LAN sentence cliffhanger relay) |
+| **Game Night Classics (18)** | *Tilt It* (forehead tilt), *Charades*, *Who Am I?*, *Wrong Answers Only*, *Ten Tangle*, *Comedy God*, *Fast Money*, *Go Big*, *Fake Story*, *Mirror Mirror*, *Don't Say The Same*, *Tabuu*, *Activity*, *Twit*, *Steady Hands* (motion sensor), *Unique Answers*, *Clash!* (LAN-only card game), *Street Deal* (LAN property & deal card game) |
+| **Date Night & Talk (4)** | *Qupid*, *Questions for Love*, *A or B*, *Discussion Starter* *(hidden from default menu; respects Family Safe Mode)* |
 
 ---
 
@@ -73,11 +81,11 @@ Grab the latest release-signed APKs from **[GitHub Releases](https://github.com/
 
 ---
 
-## Custom Word Lists (`CUSTOM.md`)
+## Custom Word Lists
 
 Unlock **Developer Options** by tapping **LOKAL** 7 times in **Settings → About LOKAL**, then open **Custom Word Packs & JSON** to add entries manually or import/export a Master JSON pack.
 
-See **[CUSTOM.md](CUSTOM.md)** for the full JSON schema and all 20 supported game IDs.
+See the **[Custom Word Packs Guide](https://lokal-party.vercel.app/custom)** for the full copyable JSON schema and all 20 supported game IDs.
 
 ---
 

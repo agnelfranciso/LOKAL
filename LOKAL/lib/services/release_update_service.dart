@@ -10,11 +10,19 @@ class ReleaseUpdateInfo {
   final String version;
   final Uri url;
   final String notes;
+  final Uri? apkUrl;
+  final String? apkName;
+  final int apkSizeBytes;
+  final String abiLabel;
 
   const ReleaseUpdateInfo({
     required this.version,
     required this.url,
     this.notes = '',
+    this.apkUrl,
+    this.apkName,
+    this.apkSizeBytes = 0,
+    this.abiLabel = 'arm64-v8a',
   });
 }
 
@@ -34,6 +42,13 @@ class UpdateCheckResult {
   });
 }
 
+class ApkDownloadResult {
+  final String status; // 'started', 'permission_required'
+  final String filePath;
+
+  const ApkDownloadResult({required this.status, required this.filePath});
+}
+
 bool isLaterStableVersion(String releaseTag, String currentVersion) {
   final release = _Version.parse(releaseTag);
   final current = _Version.parse(currentVersion);
@@ -42,6 +57,10 @@ bool isLaterStableVersion(String releaseTag, String currentVersion) {
 
 class ReleaseUpdateService {
   static const fallbackVersion = '1.2.0';
+  static const isLiteEdition = false;
+  static const MethodChannel _updaterChannel =
+      MethodChannel('com.agnelfrancis.lokal/updater');
+
   static final _latestReleaseUri =
       Uri.https('api.github.com', '/repos/agnelfranciso/LOKAL/releases/latest');
 
@@ -51,6 +70,63 @@ class ReleaseUpdateService {
       if (info.version.trim().isNotEmpty) return info.version.trim();
     } catch (_) {}
     return fallbackVersion;
+  }
+
+  static Future<List<String>> _getDeviceAbis() async {
+    try {
+      final list = await _updaterChannel.invokeListMethod<String>('getDeviceAbis');
+      if (list != null && list.isNotEmpty) return list;
+    } catch (_) {}
+    return const ['arm64-v8a', 'armeabi-v7a'];
+  }
+
+  static Map<String, dynamic>? _pickBestApkAsset(
+    List<dynamic> rawAssets,
+    List<String> deviceAbis,
+  ) {
+    final apks = rawAssets.whereType<Map<String, dynamic>>().where((a) {
+      final name = (a['name']?.toString() ?? '').toLowerCase();
+      if (!name.endsWith('.apk')) return false;
+      final isLite = name.contains('lite');
+      return isLiteEdition ? isLite : !isLite;
+    }).toList();
+
+    if (apks.isEmpty) return null;
+
+    for (final abi in deviceAbis) {
+      final lowerAbi = abi.toLowerCase();
+      for (final asset in apks) {
+        final name = (asset['name']?.toString() ?? '').toLowerCase();
+        if (name.contains(lowerAbi)) return asset;
+      }
+    }
+
+    for (final asset in apks) {
+      final name = (asset['name']?.toString() ?? '').toLowerCase();
+      if (name.contains('arm64-v8a')) return asset;
+    }
+    return apks.first;
+  }
+
+  static String cleanChangelog(String raw) {
+    return raw
+        .split('\n')
+        .map((line) {
+          var l = line.trim();
+          if (l.startsWith('### ')) l = l.substring(4);
+          if (l.startsWith('## ')) l = '\n${l.substring(3).toUpperCase()}';
+          if (l.startsWith('# ')) l = l.substring(2);
+          if (l.startsWith('- ') || l.startsWith('* ')) {
+            l = '• ${l.substring(2)}';
+          }
+          l = l
+              .replaceAll('**', '')
+              .replaceAll('`', '')
+              .replaceAll(RegExp(r'\*([^*]+)\*'), r'$1');
+          return l;
+        })
+        .where((l) => l.isNotEmpty)
+        .join('\n');
   }
 
   /// Checks GitHub Releases on app boot and returns update info if newer.
@@ -118,6 +194,24 @@ class ReleaseUpdateService {
               'github.com',
               '/agnelfranciso/LOKAL/releases/tag/${Uri.encodeComponent(tag)}',
             );
+
+      final rawAssets = decoded['assets'];
+      final abis = await _getDeviceAbis();
+      final matchedAsset =
+          rawAssets is List ? _pickBestApkAsset(rawAssets, abis) : null;
+      final apkUrlStr = matchedAsset?['browser_download_url']?.toString();
+      final apkName = matchedAsset?['name']?.toString();
+      final apkSize = (matchedAsset?['size'] as num?)?.toInt() ?? 0;
+      var abiLabel = abis.first;
+      if (apkName != null) {
+        for (final candidate in const ['arm64-v8a', 'armeabi-v7a', 'x86_64']) {
+          if (apkName.toLowerCase().contains(candidate)) {
+            abiLabel = candidate;
+            break;
+          }
+        }
+      }
+
       final notes = decoded['body']?.toString().trim() ?? '';
       return UpdateCheckResult(
         status: UpdateCheckStatus.updateAvailable,
@@ -126,6 +220,10 @@ class ReleaseUpdateService {
           version: tag,
           url: releaseUrl,
           notes: notes,
+          apkUrl: apkUrlStr != null ? Uri.tryParse(apkUrlStr) : null,
+          apkName: apkName,
+          apkSizeBytes: apkSize,
+          abiLabel: abiLabel,
         ),
       );
     } on SocketException catch (error) {
@@ -166,6 +264,69 @@ class ReleaseUpdateService {
     } finally {
       client?.close(force: true);
     }
+  }
+
+  static Future<ApkDownloadResult> downloadAndInstallUpdate(
+    ReleaseUpdateInfo info, {
+    required void Function(double progress, int receivedBytes, int totalBytes)
+        onProgress,
+  }) async {
+    final downloadUri = info.apkUrl;
+    if (downloadUri == null) {
+      throw const FormatException('No compatible APK asset found for this device.');
+    }
+
+    final cacheDir =
+        await _updaterChannel.invokeMethod<String>('getUpdateCacheDir');
+    if (cacheDir == null || cacheDir.isEmpty) {
+      throw const FileSystemException('Could not access update cache directory.');
+    }
+
+    final safeName = (info.apkName ?? 'lokal_${info.version}.apk')
+        .replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+    final outFile = File('$cacheDir/$safeName');
+    if (await outFile.exists()) {
+      await outFile.delete();
+    }
+
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 15)
+      ..userAgent = 'LOKAL Android Updater';
+    try {
+      final req = await client.getUrl(downloadUri);
+      final res = await req.close();
+      if (res.statusCode < 200 || res.statusCode >= 300) {
+        throw HttpException('Download failed (HTTP ${res.statusCode}).');
+      }
+
+      final total = res.contentLength > 0 ? res.contentLength : info.apkSizeBytes;
+      var received = 0;
+      final sink = outFile.openWrite();
+      try {
+        await for (final chunk in res) {
+          sink.add(chunk);
+          received += chunk.length;
+          final pct = total > 0 ? (received / total).clamp(0.0, 1.0) : 0.0;
+          onProgress(pct, received, total);
+        }
+        await sink.flush();
+      } finally {
+        await sink.close();
+      }
+
+      final installStatus = await installLocalApk(outFile.path);
+      return ApkDownloadResult(status: installStatus, filePath: outFile.path);
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  static Future<String> installLocalApk(String filePath) async {
+    final res = await _updaterChannel.invokeMethod<String>(
+      'installApk',
+      {'path': filePath},
+    );
+    return res ?? 'started';
   }
 }
 

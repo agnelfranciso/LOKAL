@@ -83,7 +83,7 @@ class _HomeGamesScreenState extends State<HomeGamesScreen> {
     final card = LokalTheme.card(context);
     final border = LokalTheme.border(context);
     final chipBg = LokalTheme.chip(context);
-    final topPad = MediaQuery.paddingOf(context).top + 60;
+    final topPad = MediaQuery.paddingOf(context).top + 12;
     final modeGames = GameCatalog.all.where((g) {
       if (widget.prefs.familySafe &&
           (g.category == GameCategory.couples || g.id == 'share_or_shot')) {
@@ -257,8 +257,11 @@ class _HomeGamesScreenState extends State<HomeGamesScreen> {
                           : (MediaQuery.sizeOf(context).width >= 600 ? 3 : 2),
                       mainAxisSpacing: 12,
                       crossAxisSpacing: 12,
-                      childAspectRatio:
-                          MediaQuery.sizeOf(context).width >= 600 ? 1.22 : 1.16,
+                      childAspectRatio: MediaQuery.sizeOf(context).width >= 600
+                          ? 1.22
+                          : (MediaQuery.sizeOf(context).width < 380
+                              ? 1.02
+                              : 1.12),
                     ),
                     delegate: SliverChildBuilderDelegate(
                       (ctx, idx) {

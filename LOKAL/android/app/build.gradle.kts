@@ -27,7 +27,7 @@ if (releaseSigning.values.any { it != null } && !hasReleaseSigning) {
 }
 
 android {
-    namespace = "app.lokal.lokal"
+    namespace = "com.agnelfrancis.lokal"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -38,7 +38,7 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "app.lokal.lokal"
+        applicationId = "com.agnelfrancis.lokal"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

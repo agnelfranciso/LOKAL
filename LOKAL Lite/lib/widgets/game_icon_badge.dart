@@ -566,6 +566,58 @@ class _GameGlyphPainter extends CustomPainter {
         canvas.drawPath(gem, stroke);
         break;
 
+      case 'onu':
+        // Two angled playing cards
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(w * 0.24, h * 0.24, w * 0.38, h * 0.52),
+            Radius.circular(w * 0.08),
+          ),
+          stroke,
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(w * 0.38, h * 0.20, w * 0.38, h * 0.52),
+            Radius.circular(w * 0.08),
+          ),
+          fill..color = accent.withValues(alpha: 0.24),
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(w * 0.38, h * 0.20, w * 0.38, h * 0.52),
+            Radius.circular(w * 0.08),
+          ),
+          stroke,
+        );
+        break;
+
+      case 'doodle_rush':
+        // Angled brush / pencil stroke + squiggle
+        canvas.drawLine(
+          Offset(w * 0.30, h * 0.68),
+          Offset(w * 0.70, h * 0.26),
+          stroke,
+        );
+        final squiggle = Path()
+          ..moveTo(w * 0.22, h * 0.74)
+          ..quadraticBezierTo(w * 0.42, h * 0.80, w * 0.58, h * 0.72)
+          ..quadraticBezierTo(w * 0.70, h * 0.66, w * 0.78, h * 0.74);
+        canvas.drawPath(squiggle, stroke);
+        break;
+
+      case 'street_deal':
+        // House roof + tower outline
+        final roof = Path()
+          ..moveTo(w * 0.22, h * 0.48)
+          ..lineTo(cx, h * 0.24)
+          ..lineTo(w * 0.78, h * 0.48);
+        canvas.drawPath(roof, stroke);
+        canvas.drawRect(
+          Rect.fromLTRB(w * 0.28, h * 0.48, w * 0.72, h * 0.76),
+          stroke,
+        );
+        break;
+
       default:
         // Discussion Starter: speech bubble with 3 dots
         canvas.drawRRect(

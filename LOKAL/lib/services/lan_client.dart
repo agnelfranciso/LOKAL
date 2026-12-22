@@ -13,6 +13,7 @@ class LanClient {
   Future<void> _incomingQueue = Future<void>.value();
   Timer? _pruneTimer;
   final Map<String, RoomAnnouncement> _rooms = {};
+  String? localDeviceId;
 
   void Function(List<RoomAnnouncement> rooms)? onRoomsUpdated;
   LanMessageHandler? onMessage;
@@ -38,9 +39,21 @@ class LanClient {
           final json = jsonDecode(utf8.decode(dg.data)) as Map<String, dynamic>;
           if (json['type'] != 'announce') return;
           final room = RoomAnnouncement.fromJson(json, dg.address.address);
-          if (room != null && room.isPublic) {
-            _rooms[room.code] = room;
-            onRoomsUpdated?.call(publicRooms);
+          if (room != null) {
+            final isBanned = localDeviceId != null &&
+                room.bannedIds.contains(localDeviceId);
+            final hadMatch = _rooms.values.any(
+              (r) => r.hostIp == room.hostIp && r.wsPort == room.wsPort,
+            );
+            _rooms.removeWhere(
+              (_, r) => r.hostIp == room.hostIp && r.wsPort == room.wsPort,
+            );
+            if (!isBanned && room.isPublic) {
+              _rooms[room.code] = room;
+              onRoomsUpdated?.call(publicRooms);
+            } else if (hadMatch) {
+              onRoomsUpdated?.call(publicRooms);
+            }
           }
         } catch (_) {}
       }, onError: (_) {});
@@ -89,7 +102,11 @@ class LanClient {
           final json = jsonDecode(utf8.decode(dg.data)) as Map<String, dynamic>;
           if (json['type'] == 'match' || json['type'] == 'announce') {
             final room = RoomAnnouncement.fromJson(json, dg.address.address);
-            if (room != null && room.code == code && !completer.isCompleted) {
+            if (room != null &&
+                room.code == code &&
+                !(localDeviceId != null &&
+                    room.bannedIds.contains(localDeviceId)) &&
+                !completer.isCompleted) {
               completer.complete(room);
             }
           }

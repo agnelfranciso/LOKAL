@@ -1,8 +1,12 @@
 import 'package:lokal/data/prompts_classics.dart';
 import 'package:lokal/data/prompts_deduction.dart';
 import 'package:lokal/data/prompts_party.dart';
-import 'package:lokal/games/classics/fast_money_game.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import 'package:lokal/games/classics/charades_game.dart';
+import 'package:lokal/games/classics/fast_money_game.dart';
+import 'package:lokal/models/app_prefs.dart';
 import 'package:lokal/games/deduction/impostor_game.dart';
 import 'package:lokal/games/deduction/murder_game.dart';
 import 'package:lokal/games/deduction/spy_game.dart';
@@ -38,7 +42,7 @@ void main() {
     );
 
     expect(uri.host, 'github.com');
-    expect(uri.queryParameters['template'], 'bug_report.md');
+    expect(uri.queryParameters['labels'], 'bug');
     expect(uri.queryParameters['title'], '[Game / UI] Spy');
     expect(uri.queryParameters['body'], contains('### Device & Mode'));
     expect(uri.queryParameters['body'], contains('Android 15 (API 35)'));
@@ -68,10 +72,10 @@ void main() {
     expect(ClassicsData.whoAmI.toSet().length, ClassicsData.whoAmI.length);
   });
 
-  test('GameCatalog contains all 47 games with unique IDs', () {
-    expect(GameCatalog.all.length, 47);
+  test('GameCatalog contains all 51 games with unique IDs', () {
+    expect(GameCatalog.all.length, 51);
     final ids = GameCatalog.all.map((g) => g.id).toSet();
-    expect(ids.length, 47);
+    expect(ids.length, 51);
   });
 
   test('Sequential and private-turn games do not offer redundant LAN hosting',
@@ -201,5 +205,28 @@ void main() {
 
     final initials = GameCatalog.search(GameCatalog.all, 'kyf');
     expect(initials.any((g) => g.id == 'know_your_friend'), isTrue);
+  });
+
+  testWidgets('CharadesGameScreen plays through without null errors', (tester) async {
+    final charades = GameCatalog.all.firstWhere((g) => g.id == 'charades');
+    final players = [
+      Player(id: '1', name: 'Alice', colorIndex: 0),
+      Player(id: '2', name: 'Bob', colorIndex: 1),
+    ];
+    await tester.pumpWidget(
+      CupertinoApp(
+        builder: (context, child) => LiquidGlassWidgets.wrap(
+          child: child ?? const SizedBox.shrink(),
+        ),
+        home: CharadesGameScreen(
+          game: charades,
+          players: players,
+          prefs: const UserPrefs(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Charades'), findsOneWidget);
+    expect(find.text('Pass phone to Alice'), findsOneWidget);
   });
 }

@@ -15,14 +15,29 @@ class BugReportMetadata {
   });
 
   static Future<BugReportMetadata> collect() async {
-    final deviceInfo = await DeviceInfoPlugin().deviceInfo;
-    final packageInfo = await PackageInfo.fromPlatform();
+    try {
+      final deviceInfo = await DeviceInfoPlugin().deviceInfo;
+      String version = '1.2.0';
+      try {
+        final packageInfo = await PackageInfo.fromPlatform();
+        if (packageInfo.version.trim().isNotEmpty) {
+          version = '${packageInfo.version}+${packageInfo.buildNumber}';
+        }
+      } catch (_) {}
 
-    return BugReportMetadata(
-      deviceDetails: _deviceDetails(deviceInfo),
-      operatingSystem: _operatingSystem(deviceInfo),
-      appVersion: '${packageInfo.version}+${packageInfo.buildNumber}',
-    );
+      return BugReportMetadata(
+        deviceDetails: _deviceDetails(deviceInfo),
+        operatingSystem: _operatingSystem(deviceInfo),
+        appVersion: version,
+      );
+    } catch (_) {
+      return BugReportMetadata(
+        deviceDetails: 'Device model unavailable',
+        operatingSystem:
+            '${Platform.operatingSystem} ${Platform.operatingSystemVersion}',
+        appVersion: '1.2.0',
+      );
+    }
   }
 
   static String _deviceDetails(BaseDeviceInfo info) {
@@ -144,7 +159,7 @@ Uri buildBugReportUri({required String title, required String body}) {
     'github.com',
     '/agnelfranciso/LOKAL/issues/new',
     {
-      'template': 'bug_report.md',
+      'labels': 'bug',
       'title': title,
       'body': body,
     },

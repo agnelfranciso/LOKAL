@@ -27,6 +27,9 @@ class LanHost {
   final Map<WebSocket, Future<void>> _messageQueues = {};
   final Map<WebSocket, Timer> _handshakeTimers = {};
   final Map<String, Player> _players = {};
+  final Map<String, String> _bannedPlayers = {};
+  Map<String, dynamic>? _lastPublicState;
+  Map<String, Map<String, dynamic>> _lastPrivateByPlayerId = {};
 
   int get wsPort => _server?.port ?? LanProtocol.defaultWsPort;
   String localIp = '127.0.0.1';
@@ -49,11 +52,25 @@ class LanHost {
 
   List<Player> get players => _players.values.toList();
 
+  List<Map<String, String>> get bannedPlayers => _bannedPlayers.entries
+      .map((e) => {'id': e.key, 'name': e.value})
+      .toList();
+
   String? promoteNextHost(String departingPlayerId) {
-    _players.remove(departingPlayerId);
+    if (inGame) {
+      final departing = _players[departingPlayerId];
+      if (departing != null) {
+        _players[departingPlayerId] =
+            departing.copyWith(isHost: false, isConnected: false);
+      }
+    } else {
+      _players.remove(departingPlayerId);
+    }
     String? nextHostId;
     for (final player in _players.values) {
-      if (player.isConnected && _sockets.containsKey(player.id)) {
+      if (player.id != departingPlayerId &&
+          player.isConnected &&
+          _sockets.containsKey(player.id)) {
         nextHostId = player.id;
         break;
       }
@@ -231,10 +248,65 @@ class LanHost {
           final type = message['type']?.toString() ?? '';
           if (type == 'join') {
             final pid = message['id']?.toString() ?? '';
-            if (pid.isEmpty || pid.length > 64 || _players.containsKey(pid)) {
+            if (pid.isEmpty || pid.length > 64) {
               await _send(ws, channel!, {
                 'type': 'error',
-                'message': 'This player identity is already in use.',
+                'message': 'Invalid player identity.',
+              });
+              await ws.close();
+              return;
+            }
+            if (_bannedPlayers.containsKey(pid)) {
+              await _send(ws, channel!, {
+                'type': 'error',
+                'code': 'BANNED',
+                'message': 'You are banned from this room by the host.',
+              });
+              await ws.close();
+              return;
+            }
+            final existing = _players[pid];
+            if (existing != null) {
+              if (existing.isHost ||
+                  (existing.isConnected && _sockets.containsKey(pid))) {
+                await _send(ws, channel!, {
+                  'type': 'error',
+                  'message': 'This player identity is already in use.',
+                });
+                await ws.close();
+                return;
+              }
+              boundPlayerId = pid;
+              _handshakeTimers.remove(ws)?.cancel();
+              _sockets[pid] = ws;
+              _channels[ws] = channel!;
+              _players[pid] = existing.copyWith(isConnected: true);
+              await _send(ws, channel!, {
+                'type': 'joined',
+                'code': code,
+                'hostPlayerId': hostPlayerId,
+                'gameId': gameId,
+                'gameTitle': gameTitle,
+                'isPublic': isPublic,
+                'inGame': inGame,
+              });
+              if (inGame && _lastPublicState != null) {
+                await _send(ws, channel!, {
+                  'type': 'game_state',
+                  'publicState': _lastPublicState!,
+                  'privateState': _lastPrivateByPlayerId[pid] ?? {},
+                  'players': players.map((p) => p.toJson()).toList(),
+                });
+              }
+              broadcastLobby();
+              onPlayersChanged?.call();
+              return;
+            }
+            if (inGame) {
+              await _send(ws, channel!, {
+                'type': 'error',
+                'code': 'IN_PROGRESS',
+                'message': 'Game already started! Join in the next round.',
               });
               await ws.close();
               return;
@@ -319,6 +391,10 @@ class LanHost {
       }
     } else {
       _players[playerId] = p.copyWith(isConnected: false);
+      if (playerId == hostPlayerId) {
+        promoteNextHost(playerId);
+        return;
+      }
     }
     broadcastLobby();
     onPlayersChanged?.call();
@@ -326,6 +402,13 @@ class LanHost {
 
   void _removePlayer(String playerId) {
     _sockets.remove(playerId);
+    final existing = _players[playerId];
+    if (inGame && existing != null) {
+      _players[playerId] = existing.copyWith(isConnected: false);
+      broadcastLobby();
+      onPlayersChanged?.call();
+      return;
+    }
     _players.remove(playerId);
     if (!inGame && playerId == hostPlayerId) {
       promoteNextHost(playerId);
@@ -335,14 +418,21 @@ class LanHost {
     onPlayersChanged?.call();
   }
 
-  void kickPlayer(String playerId) {
+  void kickPlayer(String playerId, {bool ban = false}) {
+    final targetName = _players[playerId]?.name ?? 'Player';
+    if (ban && playerId.isNotEmpty) {
+      _bannedPlayers[playerId] = targetName;
+    }
     final ws = _sockets.remove(playerId);
     if (ws != null) {
       final channel = _channels.remove(ws);
       if (channel != null) {
         unawaited(_send(ws, channel, {
           'type': 'kicked',
-          'message': 'Removed by host.',
+          'banned': ban,
+          'message': ban
+              ? 'You were banned from this room by the host.'
+              : 'Removed by host.',
         }).whenComplete(ws.close));
       } else {
         unawaited(ws.close());
@@ -351,6 +441,13 @@ class LanHost {
     _players.remove(playerId);
     broadcastLobby();
     onPlayersChanged?.call();
+  }
+
+  void unbanPlayer(String playerId) {
+    if (_bannedPlayers.remove(playerId) != null) {
+      broadcastLobby();
+      onPlayersChanged?.call();
+    }
   }
 
   void broadcastLobby() {
@@ -363,12 +460,15 @@ class LanHost {
       'isPublic': isPublic,
       'inGame': inGame,
       'players': players.map((p) => p.toJson()).toList(),
+      'bannedPlayers': bannedPlayers,
     });
     _sendBeacon();
   }
 
   void broadcastGameStart(Map<String, dynamic> settings) {
     inGame = true;
+    _lastPublicState = null;
+    _lastPrivateByPlayerId = {};
     _broadcast({
       'type': 'game_start',
       'hostPlayerId': hostPlayerId,
@@ -383,6 +483,10 @@ class LanHost {
     Map<String, dynamic> publicState, {
     Map<String, Map<String, dynamic>>? privateByPlayerId,
   }) {
+    _lastPublicState = Map<String, dynamic>.from(publicState);
+    _lastPrivateByPlayerId = privateByPlayerId != null
+        ? Map<String, Map<String, dynamic>>.from(privateByPlayerId)
+        : {};
     for (final entry in _sockets.entries) {
       final pid = entry.key;
       final ws = entry.value;
@@ -399,6 +503,8 @@ class LanHost {
 
   void broadcastReturnToLobby() {
     inGame = false;
+    _lastPublicState = null;
+    _lastPrivateByPlayerId = {};
     _broadcast({
       'type': 'return_lobby',
       'players': players.map((p) => p.toJson()).toList(),
@@ -484,6 +590,8 @@ class LanHost {
         'maxPlayers': maxPlayers,
         'isPublic': isPublic,
         'inGame': inGame,
+        if (_bannedPlayers.isNotEmpty)
+          'bannedIds': _bannedPlayers.keys.toList(),
       };
 
   void _sendBeacon() async {

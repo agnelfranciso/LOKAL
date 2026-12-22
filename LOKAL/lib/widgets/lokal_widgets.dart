@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../models/game_catalog.dart';
 import '../models/player.dart';
 import '../theme/lokal_theme.dart';
@@ -759,6 +760,45 @@ void showGameRulesSheet(BuildContext context, GameInfo game) {
                         ],
                       ),
                     ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              GlassButton.custom(
+                onTap: () async {
+                  final uri = Uri.parse(
+                    'https://lokal-party.vercel.app/games/${game.id}',
+                  );
+                  await launchUrl(uri, mode: LaunchMode.externalApplication);
+                },
+                width: double.infinity,
+                height: 40,
+                shape: LokalTheme.btnShape,
+                style: GlassButtonStyle.filled,
+                tintColor: game.accent,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      CupertinoIcons.globe,
+                      size: 15,
+                      color: game.accent,
+                    ),
+                    const SizedBox(width: 7),
+                    Text(
+                      'Detailed How to Play',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: game.accent,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(
+                      CupertinoIcons.arrow_up_right,
+                      size: 13,
+                      color: game.accent,
+                    ),
                   ],
                 ),
               ),

@@ -762,6 +762,58 @@ void showGameRulesSheet(BuildContext context, GameInfo game) {
                   ],
                 ),
               ),
+              const SizedBox(height: 12),
+              GlassButton.custom(
+                onTap: () {
+                  final url =
+                      'https://lokal-party.vercel.app/games/${game.id}';
+                  Clipboard.setData(ClipboardData(text: url));
+                  showGlassConfirmationDialog(
+                    context: ctx,
+                    title: 'Detailed How to Play',
+                    message:
+                        'Copied full game guide link to clipboard:\n$url',
+                    showCancelButton: false,
+                    actions: [
+                      GlassConfirmationDialogAction(
+                        label: 'Got It',
+                        isPrimary: true,
+                        onPressed: () {},
+                      ),
+                    ],
+                  );
+                },
+                width: double.infinity,
+                height: 40,
+                shape: LokalTheme.btnShape,
+                style: GlassButtonStyle.filled,
+                tintColor: game.accent,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      CupertinoIcons.globe,
+                      size: 15,
+                      color: game.accent,
+                    ),
+                    const SizedBox(width: 7),
+                    Text(
+                      'Detailed How to Play',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: game.accent,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(
+                      CupertinoIcons.arrow_up_right,
+                      size: 13,
+                      color: game.accent,
+                    ),
+                  ],
+                ),
+              ),
               const SizedBox(height: 20),
               Text(
                 'FAQ',

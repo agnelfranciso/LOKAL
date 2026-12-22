@@ -142,6 +142,7 @@ class RoomAnnouncement {
   final int maxPlayers;
   final bool isPublic;
   final bool inGame;
+  final List<String> bannedIds;
   final DateTime lastSeen;
 
   const RoomAnnouncement({
@@ -155,6 +156,7 @@ class RoomAnnouncement {
     required this.maxPlayers,
     required this.isPublic,
     required this.inGame,
+    this.bannedIds = const [],
     required this.lastSeen,
   });
 
@@ -170,6 +172,7 @@ class RoomAnnouncement {
         'maxPlayers': maxPlayers,
         'isPublic': isPublic,
         'inGame': inGame,
+        if (bannedIds.isNotEmpty) 'bannedIds': bannedIds,
       };
 
   RoomAnnouncement withCode(String roomCode) => RoomAnnouncement(
@@ -183,6 +186,7 @@ class RoomAnnouncement {
         maxPlayers: maxPlayers,
         isPublic: isPublic,
         inGame: inGame,
+        bannedIds: bannedIds,
         lastSeen: lastSeen,
       );
 
@@ -206,6 +210,9 @@ class RoomAnnouncement {
       maxPlayers: (json['maxPlayers'] as num?)?.toInt() ?? 12,
       isPublic: json['isPublic'] == true,
       inGame: json['inGame'] == true,
+      bannedIds: ((json['bannedIds'] as List?) ?? const [])
+          .map((e) => e.toString())
+          .toList(),
       lastSeen: DateTime.now(),
     );
   }

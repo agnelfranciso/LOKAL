@@ -6,6 +6,7 @@ import 'models/app_prefs.dart';
 import 'screens/home_games_screen.dart';
 import 'screens/join_screen.dart';
 import 'screens/settings_screen.dart';
+import 'services/deep_link_service.dart';
 import 'services/haptics_service.dart';
 import 'services/lan_session.dart';
 import 'services/release_update_service.dart';
@@ -14,6 +15,7 @@ import 'widgets/lite_glass_compat.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await DeepLinkService.instance.init();
   FlutterError.onError = (details) {
     FlutterError.presentError(details);
   };
@@ -120,7 +122,25 @@ class _MainShellState extends State<MainShell> {
   @override
   void initState() {
     super.initState();
+    DeepLinkService.instance.pendingRoomCode.addListener(_onPendingRoom);
+    if (DeepLinkService.instance.pendingRoomCode.value != null) {
+      _tabIndex = 1;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkForUpdates());
+  }
+
+  void _onPendingRoom() {
+    if (!mounted) return;
+    if (DeepLinkService.instance.pendingRoomCode.value != null &&
+        _tabIndex != 1) {
+      setState(() => _tabIndex = 1);
+    }
+  }
+
+  @override
+  void dispose() {
+    DeepLinkService.instance.pendingRoomCode.removeListener(_onPendingRoom);
+    super.dispose();
   }
 
   Future<void> _checkForUpdates() async {
