@@ -18,6 +18,7 @@ LOKAL Lite/android/local.properties
 LOKAL Lite/ios/Flutter/ephemeral/
 LOKAL Lite/windows/flutter/ephemeral/
 *.apk
+!releases/*.apk
 *.jks
 *.keystore
 LOKAL/android/key.properties
