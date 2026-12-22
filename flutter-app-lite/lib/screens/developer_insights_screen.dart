@@ -141,7 +141,7 @@ class _DeveloperInsightsScreenState extends State<DeveloperInsightsScreen> {
     final report = [
       'LOKAL Lite Developer Diagnostics',
       'Version: ${ReleaseUpdateService.currentVersion}',
-      'Package: io.github.agnelfranciso.lokal.lite',
+      'Package: app.lokal.lokal.lite',
       'Build mode: ${_buildMode()}',
       'Platform: ${defaultTargetPlatform.name}',
       'OS: ${Platform.operatingSystem} ${Platform.operatingSystemVersion}',
@@ -221,7 +221,7 @@ class _DeveloperInsightsScreenState extends State<DeveloperInsightsScreen> {
           children: [
             _section('BUILD & APP', [
               _metric('Application', 'LOKAL Lite'),
-              _metric('Package ID', 'io.github.agnelfranciso.lokal.lite'),
+              _metric('Package ID', 'app.lokal.lokal.lite'),
               _metric('Version', ReleaseUpdateService.currentVersion),
               _metric('Build mode', _buildMode()),
               _metric('Target platform', defaultTargetPlatform.name),

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: LOKAL Website & Showcase
+    url: https://lokal-party.vercel.app
+    about: Explore all 47 games, live UI previews, and latest APK downloads.
+  - name: Custom Word Packs Guide (CUSTOM.md)
+    url: https://github.com/agnelfranciso/LOKAL/blob/master/CUSTOM.md
+    about: Learn how to create and import custom word lists via Master JSON.

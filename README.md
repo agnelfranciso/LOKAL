@@ -4,121 +4,96 @@
 
 # LOKAL
 
-**32 free, ad-free Android party games.**
+**47 offline party games for Android — one phone or local Wi-Fi LAN.**
 
-Play together on one phone or connect over local Wi-Fi. Built with Flutter.
+Zero internet required · Zero ads · Zero accounts · Open source
 
+[![Flutter CI](https://github.com/agnelfranciso/LOKAL/actions/workflows/ci.yml/badge.svg)](https://github.com/agnelfranciso/LOKAL/actions/workflows/ci.yml)
+[![Latest Release](https://img.shields.io/github/v/release/agnelfranciso/LOKAL?style=flat-square&color=0A84FF)](https://github.com/agnelfranciso/LOKAL/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-30D158?style=flat-square)](LICENSE)
-[![Flutter](https://img.shields.io/badge/Built%20with-Flutter-02569B?style=flat-square&logo=flutter&logoColor=white)](https://flutter.dev)
-[![Latest release](https://img.shields.io/github/v/release/agnelfranciso/LOKAL?style=flat-square)](https://github.com/agnelfranciso/LOKAL/releases)
+[![Built with Flutter](https://img.shields.io/badge/Flutter-3.x-02569B?style=flat-square&logo=flutter&logoColor=white)](https://flutter.dev)
+[![Website](https://img.shields.io/badge/Website-lokal--party.vercel.app-FF375F?style=flat-square)](https://lokal-party.vercel.app)
+
+[Website](https://lokal-party.vercel.app) · [Game Library (`LIBRARY.md`)](LIBRARY.md) · [Download APKs](https://github.com/agnelfranciso/LOKAL/releases) · [Custom Word Packs (`CUSTOM.md`)](CUSTOM.md) · [Report a Bug](https://github.com/agnelfranciso/LOKAL/issues/new/choose)
 
 </div>
 
 ---
 
-## What is LOKAL?
+## Why LOKAL?
 
-LOKAL puts social deduction, party, game-night, and date-night games in one Android app. Start a **Pass & Play** round on one phone, or host a **LAN room** for friends on the same Wi-Fi network. Gameplay runs locally: no game accounts, ads, or online game servers are required.
+LOKAL brings 47 social deduction, party, classic, and date-night games together in one fast offline Android app. Play **Pass & Play** on a single phone, or host an **AES-GCM encrypted LAN room** over local Wi-Fi or a mobile hotspot using a 4-character room code.
 
-The app includes a responsive Liquid Glass interface, custom game icons, haptic feedback, built-in rules, and adjustable player setup. An optional release check uses GitHub when a network connection is available.
+> *"Software that deserves to be free, free!"* — Agnel Francis
 
 ---
 
-## Game Library
+## Highlights
+
+- **47 Built-In Games:** Social deduction, audio challenges, motion-sensor tests, trivia, auctions, and classics—all unlocked out of the box.
+- **One Phone or Multi-Device LAN:** Pass one phone around, or connect nearby phones with a 4-character room code (or Host IP fallback when hotspots block UDP broadcasts).
+- **Encrypted Local State:** Every LAN room derives a per-session AES-GCM key and isolates each player's `privateState` so nobody sees anyone else's secret role.
+- **Swipe-Up Privacy Shutter:** Spring-loaded card shutter lets players peek at secret words and snaps shut the moment they let go.
+- **Smart Search:** Ranked, typo-tolerant, multi-word search with aliases (e.g., `imposter`, `wavelength`, `taboo`, `mafia`, `kyf`).
+- **Deep Customization:** Saved Player Lists with **Randomize Order**, **Family Safe Mode**, and a unified **Custom Word Packs & JSON** editor synced from the LAN host.
+
+---
+
+## Two Editions, One LAN Ecosystem
+
+| Feature | `LOKAL` (`flutter-app`) | `LOKAL Lite` (`flutter-app-lite`) |
+|---|---|---|
+| **All 47 Games** | Yes | Yes |
+| **Offline LAN Cross-Play** | Yes (Host & Join with Lite) | Yes (Host & Join with Main) |
+| **UI Style** | Liquid Glass shaders & adaptive motion | Pure Cupertino UI (zero heavy shaders) |
+| **Best For** | Modern Android phones & tablets | Older or budget Android devices |
+| **Package ID** | `app.lokal.lokal` | `app.lokal.lokal.lite` |
+
+---
+
+## Game Library (47 Games)
 
 | Category | Games Included |
 |---|---|
-| **Social Deduction (6)** | *Impostor* (Classic, Sus Mode, Timer, In-App/IRL Voting), *Werewolf* (Werewolf & Mafia), *Spy*, *Murder*, *Fake It*, *Fact Impostor* |
-| **Party & Group (11)** | *Hot Bomb*, *Hot Bomb Duel* (split-screen), *Truth or Dare*, *Never Have I Ever*, *Who's Most Likely*, *Would You Rather*, *Letterburg*, *$20 Challenge*, *Share or Shot*, *Touchdown*, *Secret Suitcase* |
-| **Game Night Classics (10)** | *Tilt It* (forehead tilt + landscape lock), *Charades*, *Who Am I?*, *Wrong Answers Only*, *Ten Tangle*, *Comedy God* (LAN), *Fast Money*, *Go Big*, *Fake Story* (LAN), *Mirror Mirror* |
-| **Date Night & Talk (5)** | *Qupid*, *Questions for Love*, *A or B*, *Torment of Choice*, *Discussion Starter* |
-
----
-
-## Play modes
-
-### Pass & Play
-
-Choose a supported game, add players, and pass one device between turns. Game setup and instructions are included in the app.
-
-### Offline LAN
-
-Host or join a room on the same Wi-Fi network. Public rooms can be discovered with a short code; private rooms use a high-entropy key and stay out of room discovery. Rooms are dedicated to one game, with replay and close-room controls for the host. LOKAL warns when a network is unsuitable for local play, such as mobile data without Wi-Fi.
+| **Social Deduction (6)** | *Impostor* (Classic, Sus Mode & Timer), *Werewolf* (Werewolf & Mafia), *Spy*, *Murder*, *Fake It*, *Fact Impostor* |
+| **Party & Group (17)** | *Hot Bomb*, *Hot Bomb Duel* (split-screen), *Truth or Dare*, *Never Have I Ever*, *Who's Most Likely*, *Would You Rather*, *Letterburg*, *$20 Challenge*, *Share or Shot*, *Touchdown*, *Secret Suitcase*, *Reverse Singing*, *The Chosen One*, *On A Scale*, *Party Mode*, *Majority Rules*, *Know Your Friend*, *Who Wrote That*, *How Long Can You Go*, *Torment of Choice* |
+| **Game Night Classics (19)** | *Tilt It* (forehead tilt), *Charades*, *Activity*, *Tabuu*, *Twit*, *Don't Say The Same*, *Unique Answers*, *Steady Hands* (motion sensor), *Who Am I?*, *Wrong Answers Only*, *Ten Tangle*, *Comedy God*, *Fast Money*, *Go Big*, *Fake Story*, *Mirror Mirror* |
+| **Date Night & Talk (5)** | *Qupid*, *Questions for Love*, *A or B*, *Discussion Starter* *(hidden from default menu; respects Family Safe Mode)* |
 
 ---
 
 ## Download
 
-The current release is [LOKAL v1.0.3](https://github.com/agnelfranciso/LOKAL/releases/tag/v1.0.3). It includes installable, debug-signed APKs for Main and Lite on `arm64-v8a`, `armeabi-v7a`, and `x86_64`, with a SHA-256 manifest.
+Grab the latest release-signed APKs from **[GitHub Releases](https://github.com/agnelfranciso/LOKAL/releases)** or **[lokal-party.vercel.app](https://lokal-party.vercel.app)**.
 
-These are Flutter debug builds for testing and direct installation, not production-optimized release builds. Choose the APK for your device architecture. Android requires the signing certificate to match when updating an existing install; switching certificates may require uninstalling the old app and will remove its local data.
+- Recommended for most modern Android phones & tablets: **`arm64-v8a`**
+- Also provided: `armeabi-v7a`, `x86_64`, and `SHA256SUMS.txt` for both **Main** and **Lite**.
+
+> **Android Play Protect prompt:** On newer Android versions, you may be prompted to scan the app during installation. You can tap **Scan app** and install, or choose **Install without scanning** — LOKAL is open-source and completely safe.
 
 ---
 
 ## Custom Word Lists (`CUSTOM.md`)
 
-Unlock **Developer Options** by tapping **LOKAL** seven times in **Settings → About LOKAL**. **Developer Insights** shows build and device details, game and prompt inventory, LAN state, configuration, and local self-checks. **Copy Report** filters identifiers, room codes, addresses, names, and prompt text. Custom word lists can also be imported as JSON.
+Unlock **Developer Options** by tapping **LOKAL** 7 times in **Settings → About LOKAL**, then open **Custom Word Packs & JSON** to add entries manually or import/export a Master JSON pack.
 
-See **[CUSTOM.md](https://github.com/agnelfranciso/LOKAL/blob/master/CUSTOM.md)** for the Master JSON schema and per-game formats.
+See **[CUSTOM.md](CUSTOM.md)** for the full JSON schema and all 20 supported game IDs.
 
 ---
 
-## Build from source
+## Build & Test from Source
 
 ```bash
-cd flutter-app # use flutter-app-lite for the Lite variant
+# Main app (use flutter-app-lite for LOKAL Lite)
+cd flutter-app
 flutter pub get
+flutter analyze --no-fatal-infos
 flutter test
-flutter build apk --debug
-```
-
-For ABI-specific release builds:
-
-```bash
 flutter build apk --release --split-per-abi
 ```
 
-The Lite app also needs its release version passed at build time:
-
-```bash
-cd flutter-app-lite
-flutter build apk --release --split-per-abi --dart-define=LOKAL_VERSION=1.0.3
-```
-
-## Signing Android releases
-
-Release builds must be signed with a persistent release key; debug signing is not used as a fallback. Keep the keystore and signing properties outside version control. The Android Gradle configuration accepts ignored `android/key.properties` files or these environment variables:
-
-```text
-LOKAL_RELEASE_STORE_FILE
-LOKAL_RELEASE_STORE_PASSWORD
-LOKAL_RELEASE_KEY_ALIAS
-LOKAL_RELEASE_KEY_PASSWORD
-```
-
-Use the same signing key for Main and Lite, back it up securely, and verify every APK with `apksigner verify` before publishing. Never publish unsigned APKs as installable releases.
-
-## F-Droid
-
-No F-Droid release has been published. F-Droid builds must disable the GitHub
-Releases update check with `--dart-define=FDROID_BUILD=true`. The Main app
-bundles SF Pro fonts; review their redistribution terms before any submission.
-
-```bash
-cd flutter-app
-flutter build apk --release --dart-define=FDROID_BUILD=true
-```
-
-## Android releases
-
-Stable releases use `vMAJOR.MINOR.PATCH` tags. The apps check GitHub for newer
-stable releases and ignore drafts and pre-releases. Lite has its own Android
-application ID, so both variants can be installed together.
-
-The current `v1.0.3` assets are debug-signed and installable for testing. They
-are not production release builds. Every APK in the release passed
-`apksigner verify`; `SHA256SUMS.txt` contains the downloadable assets' hashes.
+---
 
 ## License
 
-LOKAL is free and open source under the [MIT License](LICENSE).
+Released under the [MIT License](LICENSE).

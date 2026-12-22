@@ -1,4 +1,0 @@
-* Added 6 new games (47 total): Majority Rules, Know Your Friend, Steady Hands, Who Wrote That, Unique Answers, and How Long Can You Go.
-* Rebuilt search with relevance ranking, typo tolerance, multi-word matching, and game aliases.
-* Expanded prompt pools across 14 games via SharedPrompts.
-* Switched to SIL-OFL Geist Sans font and updated applicationId for F-Droid compliance.

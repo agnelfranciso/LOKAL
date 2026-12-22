@@ -41,10 +41,6 @@ bool isLaterStableVersion(String releaseTag, String currentVersion) {
 }
 
 class ReleaseUpdateService {
-  static const _enabled = !bool.fromEnvironment(
-    'FDROID_BUILD',
-    defaultValue: false,
-  );
   static const fallbackVersion = '1.2.0';
   static final _latestReleaseUri =
       Uri.https('api.github.com', '/repos/agnelfranciso/LOKAL/releases/latest');
@@ -66,12 +62,6 @@ class ReleaseUpdateService {
   /// Full check used by both boot check and the in-settings Updater sheet.
   static Future<UpdateCheckResult> checkManually() async {
     final currentVersion = await getInstalledVersion();
-    if (!_enabled) {
-      return UpdateCheckResult(
-        status: UpdateCheckStatus.upToDate,
-        currentVersion: currentVersion,
-      );
-    }
 
     HttpClient? client;
     try {

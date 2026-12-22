@@ -26,3 +26,5 @@ flutter-app-lite/android/key.properties
 *.iml
 .DS_Store
 LOKAL web/
+launch video/
+launch-video/

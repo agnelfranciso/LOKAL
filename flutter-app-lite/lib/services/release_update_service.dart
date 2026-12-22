@@ -40,10 +40,6 @@ bool isLaterStableVersion(String releaseTag, String currentVersion) {
 }
 
 class ReleaseUpdateService {
-  static const _enabled = !bool.fromEnvironment(
-    'FDROID_BUILD',
-    defaultValue: false,
-  );
   static const currentVersion = String.fromEnvironment(
     'LOKAL_VERSION',
     defaultValue: '1.2.0',
@@ -57,13 +53,6 @@ class ReleaseUpdateService {
   }
 
   static Future<UpdateCheckResult> checkManually() async {
-    if (!_enabled) {
-      return const UpdateCheckResult(
-        status: UpdateCheckStatus.upToDate,
-        currentVersion: currentVersion,
-      );
-    }
-
     HttpClient? client;
     try {
       client = HttpClient()
